@@ -2,7 +2,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../src/lib/prisma";
-import { confirmPrint, createForm, deleteDraft, formatFormCode, resubmitForm, updateForm, formState } from "../src/server/signingForms";
+import { confirmPrint, createForm, deleteForm, formatFormCode, resubmitForm, updateForm, formState } from "../src/server/signingForms";
 import { performAction } from "../src/server/workflow";
 import type { CurrentUser } from "../src/server/session";
 
@@ -128,7 +128,7 @@ describe("Phiếu trình ký", () => {
     const f4 = await resubmitForm(me, f.id, { reason: "Mất bản in, in lại" });
     assert.equal(f4.resubmitNo, 3);
     assert.equal((await prisma.document.findUniqueOrThrow({ where: { id: docId } })).returnCount, 1);
-    await deleteDraft(me, f4.id);
+    await deleteForm(me, f4.id);
   });
 
   test("hồ sơ đã có trình -> phiếu tạo mới tự là trình lại, bắt buộc lý do", async () => {
@@ -138,5 +138,13 @@ describe("Phiếu trình ký", () => {
     const f3 = await createForm({ documentId: docId, newDocument: null, content, reason: "Trình lại sau khi bổ sung hồ sơ" }, me);
     assert.equal(f3.resubmitNo, 3);
     await assert.rejects(() => createForm({ documentId: docId, newDocument: null, content, reason: "Thêm phiếu nữa" }, me), /phiếu chưa in/);
+  });
+
+  test("phiếu đã in: chỉ Quản trị viên xóa được, xóa luôn hồ sơ", async () => {
+    const printed = await prisma.signingForm.findFirstOrThrow({ where: { documentId: docId, status: "PRINTED" } });
+    const manager = { ...me, role: "MANAGER" as const, approvalRole: "STAFF" as const };
+    await assert.rejects(() => deleteForm(manager, printed.id), /chỉ Quản trị viên/);
+    assert.deepEqual(await deleteForm(me, printed.id), { documentDeleted: true });
+    assert.ok((await prisma.document.findUniqueOrThrow({ where: { id: docId } })).deletedAt, "hồ sơ đã bị xóa");
   });
 });

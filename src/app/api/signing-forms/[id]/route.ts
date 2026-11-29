@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { handler, parseBody, clientIp } from "@/server/api";
-import { contentSchema, deleteDraft, getForm, updateForm } from "@/server/signingForms";
+import { contentSchema, deleteForm, getForm, updateForm } from "@/server/signingForms";
 
 type P = { id: string };
 
@@ -13,6 +13,5 @@ export const PATCH = handler<P>(async ({ req, user, params }) => {
 });
 
 export const DELETE = handler<P>(async ({ req, user, params }) => {
-  await deleteDraft(user, params.id, clientIp(req));
-  return { ok: true };
+  return deleteForm(user, params.id, clientIp(req));
 });

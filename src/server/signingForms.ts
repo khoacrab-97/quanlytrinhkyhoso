@@ -215,12 +215,24 @@ export async function updateForm(user: CurrentUser, id: string, body: { content:
   await audit({ userId: user.id, action: "form.update", entity: "SigningForm", entityId: id, detail: body, ip });
 }
 
-export async function deleteDraft(user: CurrentUser, id: string, ip?: string | null) {
+/**
+ * Xóa phiếu.
+ * - Phiếu đang soạn: người được xử lý phiếu xóa được (không ảnh hưởng số liệu).
+ * - Phiếu đã in (đang trình hoặc đã xong): chỉ Quản trị viên; xóa luôn hồ sơ của phiếu (xóa mềm hồ sơ,
+ *   kèm mọi phiếu của hồ sơ) để danh sách, theo dõi và thống kê không còn số liệu lệch.
+ */
+export async function deleteForm(user: CurrentUser, id: string, ip?: string | null) {
   const form = await loadForm(user, id);
-  if (!canHandle(user, form)) throw new AppErrorLite(403, "Bạn không có quyền xóa phiếu này");
-  if (form.status !== "DRAFT") throw new AppErrorLite(409, "Phiếu đã in được lưu làm dữ liệu thống kê, không được xóa");
-  await prisma.signingForm.delete({ where: { id } });
-  await audit({ userId: user.id, action: "form.delete_draft", entity: "SigningForm", entityId: id, detail: { code: form.code }, ip });
+  if (form.status === "DRAFT") {
+    if (!canHandle(user, form)) throw new AppErrorLite(403, "Bạn không có quyền xóa phiếu này");
+    await prisma.signingForm.delete({ where: { id } });
+    await audit({ userId: user.id, action: "form.delete_draft", entity: "SigningForm", entityId: id, detail: { code: form.code }, ip });
+    return { documentDeleted: false };
+  }
+  if (user.role !== "ADMIN") throw new AppErrorLite(403, "Phiếu đã in chỉ Quản trị viên được xóa");
+  await prisma.document.update({ where: { id: form.documentId }, data: { deletedAt: new Date() } });
+  await audit({ userId: user.id, action: "form.delete", entity: "SigningForm", entityId: id, detail: { code: form.code, document: form.document.code, status: form.document.status.name }, ip });
+  return { documentDeleted: true };
 }
 
 /**

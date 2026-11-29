@@ -6,6 +6,7 @@ import { ArrowLeft, Lock, Pencil, Printer, RotateCcw, Trash2 } from "lucide-reac
 import { api, useApi } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
 import { SigningSheet, type SheetContent } from "@/components/SigningSheet";
+import { useMe } from "@/components/AppShell";
 import { Badge, Button, Card, cx, ErrorBox, Field, Modal, Spinner, StatusBadge, useConfirm, useToast } from "@/components/ui";
 
 type Data = {
@@ -34,6 +35,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
   const { id } = use(params);
   const router = useRouter();
   const toast = useToast();
+  const me = useMe();
   const { confirm, dialog } = useConfirm();
   const { data, error, mutate } = useApi<Data>(`/api/signing-forms/${id}`);
   const [askPrinted, setAskPrinted] = useState(false);
@@ -101,6 +103,18 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
     }
   };
 
+  // Quản trị viên xóa phiếu đã in (đang trình hoặc đã xong): xóa luôn hồ sơ của phiếu
+  const removePrinted = async () => {
+    if (!(await confirm("Xóa phiếu và hồ sơ", `Xóa phiếu ${form.code} cùng hồ sơ ${form.document.code}? Hồ sơ và mọi phiếu của hồ sơ sẽ không còn trong danh sách, theo dõi và báo cáo.`, { danger: true }))) return;
+    try {
+      await api(`/api/signing-forms/${id}`, { method: "DELETE" });
+      toast("success", "Đã xóa phiếu và hồ sơ");
+      router.push("/forms");
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
+
   return (
     <>
       <div className="no-print">
@@ -125,6 +139,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
               {state.canEdit && <Button variant="ghost" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={removeDraft}>Xóa nháp</Button>}
               {state.canPrint && <Button icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In phiếu</Button>}
               {form.status === "PRINTED" && reprintOk && <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In lại (còn {mm})</Button>}
+              {me.role === "ADMIN" && form.status === "PRINTED" && <Button variant="ghost" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={removePrinted}>Xóa phiếu</Button>}
               {state.canResubmit && <Button variant="warning" icon={<RotateCcw className="h-4 w-4" />} onClick={() => setResubmitOpen(true)}>Trình ký lại</Button>}
             </div>
           </div>
