@@ -256,6 +256,7 @@ function Data() {
   const { confirm, dialog } = useConfirm();
   const { data: backups, mutate } = useApi<{ name: string; size: number; createdAt: string }[]>("/api/admin/backup");
   const { data: counts, mutate: mutCounts } = useApi<{ sample: number; official: number }>("/api/admin/sample");
+  const { data: hidden, mutate: mutHidden } = useApi<{ deleted: number }>("/api/admin/deleted");
   const [busy, setBusy] = useState<string | null>(null);
   const backup = async () => {
     setBusy("backup");
@@ -275,6 +276,20 @@ function Data() {
     try {
       const r = await api<{ deleted: number }>("/api/admin/sample", { method: "DELETE" });
       toast("success", `Đã xóa ${r.deleted} hồ sơ mẫu`);
+      mutCounts();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const purgeDeleted = async () => {
+    if (!(await confirm("Dọn hồ sơ đã xóa", <>Sẽ xóa vĩnh viễn <b>{hidden?.deleted}</b> hồ sơ đã xóa trước đây (đang bị ẩn) cùng phiếu, lịch sử, file đính kèm của chúng. Không khôi phục được. Nên sao lưu trước.</>, { danger: true }))) return;
+    setBusy("purgeDeleted");
+    try {
+      const r = await api<{ deleted: number }>("/api/admin/deleted", { method: "DELETE" });
+      toast("success", `Đã dọn ${r.deleted} hồ sơ khỏi CSDL`);
+      mutHidden();
       mutCounts();
     } catch (e) {
       toast("error", (e as Error).message);
@@ -309,6 +324,10 @@ function Data() {
         </div>
         <Button className="mt-4" variant="danger" disabled={!counts?.sample} loading={busy === "purge"} icon={<Trash2 className="h-4 w-4" />} onClick={purge}>Xóa toàn bộ dữ liệu mẫu</Button>
         <p className="mt-2 text-xs text-slate-500">Danh mục mẫu (công trình, nhân sự mẫu…) không bị xóa tự động; có thể vô hiệu hóa trong Danh mục.</p>
+      </Card>
+      <Card title="Hồ sơ đã xóa (đang ẩn)" subtitle="Hồ sơ bị xóa mềm trước đây vẫn còn trong CSDL nhưng không hiện ở danh sách. Có thể dọn hẳn.">
+        <div className="rounded-lg bg-slate-50 p-4"><p className="text-xs text-slate-500">Hồ sơ đang ẩn</p><p className="text-2xl font-bold">{hidden?.deleted ?? "…"}</p></div>
+        <Button className="mt-4" variant="danger" disabled={!hidden?.deleted} loading={busy === "purgeDeleted"} icon={<Trash2 className="h-4 w-4" />} onClick={purgeDeleted}>Dọn hẳn khỏi CSDL</Button>
       </Card>
       {dialog}
     </div>

@@ -195,6 +195,13 @@ export async function purgeDocument(id: string) {
   for (const f of files) await fs.rm(path.join(uploadDir(), f.storedName), { force: true });
 }
 
+/** Dọn hẳn mọi hồ sơ đã xóa mềm trước đây (đang bị ẩn) */
+export async function purgeSoftDeletedDocuments() {
+  const docs = await prisma.document.findMany({ where: { deletedAt: { not: null } }, select: { id: true } });
+  for (const d of docs) await purgeDocument(d.id);
+  return { deleted: docs.length };
+}
+
 /** Quản trị viên: xóa hẳn, không cần lý do. Người khác: xóa mềm (ẩn hồ sơ), bắt buộc lý do. */
 export async function deleteDocument(id: string, user: CurrentUser, reason: string | undefined, ip?: string | null) {
   const doc = await prisma.document.findFirst({ where: { AND: [{ id }, documentScopeWhere(user)] }, include: { status: true } });
