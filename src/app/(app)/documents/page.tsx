@@ -2,13 +2,13 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { Copy, Download, Eye, FileSpreadsheet, Filter, Pencil, Plus, Upload, X } from "lucide-react";
+import { Copy, Download, Eye, FileSpreadsheet, Filter, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { api, download, qs, useApi, useLookups } from "@/lib/client";
 import { fmtDate } from "@/lib/dates";
 import { PRIORITY_LABELS } from "@/lib/constants";
-import { useCan } from "@/components/AppShell";
+import { useCan, useMe } from "@/components/AppShell";
 import { DataTable } from "@/components/DataTable";
-import { Badge, Button, Card, ErrorBox, Field, Modal, PageHeader, Pagination, Select, StatusBadge, useToast } from "@/components/ui";
+import { Badge, Button, Card, ErrorBox, Field, Modal, PageHeader, Pagination, Select, StatusBadge, useConfirm, useToast } from "@/components/ui";
 
 type Row = {
   id: string; code: string; docNumber: string | null; title: string; priority: number; isSample: boolean; notes: string | null;
@@ -89,7 +89,9 @@ function DocumentsInner() {
   const pathname = usePathname();
   const sp = useSearchParams();
   const can = useCan();
+  const me = useMe();
   const toast = useToast();
+  const { confirm, dialog } = useConfirm();
   const { data: lk } = useLookups();
   const [showFilters, setShowFilters] = useState(true);
   const [importOpen, setImportOpen] = useState(false);
@@ -112,6 +114,19 @@ function DocumentsInner() {
       const r = await api<{ id: string; code: string }>(`/api/documents/${id}/copy`, { method: "POST" });
       toast("success", `Đã tạo bản sao ${r.code}`);
       router.push(`/documents/${r.id}/edit`);
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
+
+  // Quản trị viên xóa hồ sơ ngay trên danh sách (xóa mềm, như nút Xóa trong trang chi tiết)
+  const delDoc = async (r: Row) => {
+    const reason = await confirm("Xóa hồ sơ", <>Hồ sơ <b>{r.code}</b> sẽ bị ẩn khỏi hệ thống (xóa mềm, lịch sử vẫn lưu trong nhật ký). Tiếp tục?</>, { danger: true, input: "Lý do xóa" });
+    if (!reason) return;
+    try {
+      await api(`/api/documents/${r.id}`, { method: "DELETE", json: { reason } });
+      toast("success", "Đã xóa hồ sơ");
+      mutate();
     } catch (e) {
       toast("error", (e as Error).message);
     }
@@ -144,16 +159,17 @@ function DocumentsInner() {
       cell: ({ row }: { row: { original: Row } }) => (row.original.returnCount ? <Badge tone="red">{row.original.returnCount}</Badge> : <span className="text-slate-400">0</span>) },
     { id: "priority", header: "Ưu tiên", size: 90, meta: { sortKey: "priority", label: "Ưu tiên" }, accessorFn: (r: Row) => PRIORITY_LABELS[r.priority] },
     { id: "notes", header: "Ghi chú", size: 200, meta: { label: "Ghi chú" }, accessorFn: (r: Row) => r.notes ?? "" },
-    { id: "actions", header: "", size: 96, meta: { label: "Thao tác" }, enableHiding: false,
+    { id: "actions", header: "", size: 124, meta: { label: "Thao tác" }, enableHiding: false,
       cell: ({ row }: { row: { original: Row } }) => (
         <div className="flex gap-0.5">
           <Link href={`/documents/${row.original.id}`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" title="Xem chi tiết"><Eye className="h-4 w-4" /></Link>
           {can("document.edit") && <Link href={`/documents/${row.original.id}/edit`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" title="Sửa"><Pencil className="h-4 w-4" /></Link>}
           {can("document.create") && <button onClick={() => copyDoc(row.original.id)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" title="Sao chép"><Copy className="h-4 w-4" /></button>}
+          {me.role === "ADMIN" && <button onClick={() => delDoc(row.original)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa hồ sơ"><Trash2 className="h-4 w-4" /></button>}
         </div>
       ) },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], []);
+  ], [mutate, me.role]);
 
   const exportFile = (format: "xlsx" | "pdf") =>
     download(`/api/documents/export${qs({ ...params, sort, dir, format })}`).catch((e) => toast("error", e.message));
@@ -219,6 +235,7 @@ function DocumentsInner() {
           <Pagination page={page} pageSize={pageSize} total={data?.total ?? 0} onPage={(p) => setParams({ page: p }, false)} onPageSize={(s) => setParams({ pageSize: s })} />
         </div>
       </Card>
+      {dialog}
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onDone={() => mutate()} />
     </div>
   );

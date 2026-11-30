@@ -18,12 +18,15 @@ type Row = {
 };
 type Res = { total: number; rows: Row[]; counts: Record<string, number>; pendingCount: number };
 
-function StampCell({ s }: { s: Stamp }) {
+/** Tiêu đề cột = người xác nhận ("Phụ trách liên quan"), chữ "Đã kiểm tra"... hiện trong từng ô */
+const stageHead = (done: string) => { const i = done.indexOf(" - "); return i < 0 ? { who: done, verb: "" } : { who: done.slice(0, i), verb: done.slice(i + 3) }; };
+
+function StampCell({ s, verb }: { s: Stamp; verb: string }) {
   if (!s) return <span className="text-slate-300">—</span>;
   return (
     <span className="whitespace-nowrap" title={`Xác nhận bởi ${s.by}`}>
       <CheckCircle2 className="mr-1 inline h-3.5 w-3.5 text-emerald-500" />
-      {fmtDateTime(s.at)}
+      {verb ? <><b className="font-medium text-emerald-700">{verb}</b><br /><span className="ml-[18px] text-xs text-slate-500">{fmtDateTime(s.at)}</span></> : fmtDateTime(s.at)}
     </span>
   );
 }
@@ -84,9 +87,9 @@ export default function TrackingPage() {
             <table className="w-full min-w-[1180px]">
               <thead>
                 <tr>
-                  <th className="th">Hồ sơ</th><th className="th">Phòng ban</th><th className="th">Lần nộp</th>
-                  {STAGES.map((s) => <th key={s.code} className="th">{s.done}</th>)}
-                  <th className="th">Hiện tại</th><th className="th"></th>
+                  <th className="th whitespace-normal">Hồ sơ</th><th className="th whitespace-normal">Phòng ban</th><th className="th whitespace-normal">Lần nộp</th>
+                  {STAGES.map((s) => <th key={s.code} className="th whitespace-normal">{stageHead(s.done).who}</th>)}
+                  <th className="th whitespace-normal">Hiện tại</th><th className="th"></th>
                 </tr>
               </thead>
               <tbody>
@@ -106,7 +109,7 @@ export default function TrackingPage() {
                         {r.submissionCount ? (r.submissionCount === 1 ? "Lần đầu" : <Badge tone="red">In ký lại lần {r.submissionCount - 1}</Badge>) : "—"}
                         {r.returnCount > 0 && <p className="text-xs text-red-600">BKS trả {r.returnCount} lần</p>}
                       </td>
-                      {STAGES.map((s) => <td key={s.code} className="td text-sm"><StampCell s={r.stages[s.code]} /></td>)}
+                      {STAGES.map((s) => <td key={s.code} className="td text-sm"><StampCell s={r.stages[s.code]} verb={stageHead(s.done).verb} /></td>)}
                       <td className="td"><StatusBadge status={r.status} /></td>
                       <td className="td whitespace-nowrap text-right">
                         {r.canConfirm && <Button size="sm" onClick={() => setAct({ action: "advance", doc })}>{STAGE_CONFIRM_LABEL[r.status.code]}</Button>}
