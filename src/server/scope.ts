@@ -56,7 +56,7 @@ type DocLike = {
   currentHolderId: string | null;
   createdById: string;
   departmentId: string;
-  projectId: string;
+  projectId: string | null;
   recipient?: { userId: string | null } | null;
 };
 

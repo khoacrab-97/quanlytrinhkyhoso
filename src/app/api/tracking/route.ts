@@ -42,7 +42,7 @@ export const GET = handler(async ({ req, user }) => {
       skip: (q.page - 1) * q.pageSize,
       take: q.pageSize,
       select: {
-        id: true, code: true, title: true, preparerId: true, submitterId: true, currentHolderId: true, createdById: true, departmentId: true, projectId: true,
+        id: true, code: true, title: true, preparerId: true, submitterId: true, currentHolderId: true, createdById: true, departmentId: true, projectId: true, projectText: true,
         submissionCount: true, returnCount: true, firstSubmittedAt: true, lastSubmittedAt: true,
         status: { select: { id: true, code: true, name: true, color: true, category: true } },
         department: { select: { name: true } },

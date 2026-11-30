@@ -14,7 +14,7 @@ type Row = {
   id: string; code: string; docNumber: string | null; title: string; priority: number; isSample: boolean; notes: string | null;
   preparedDate: string; firstSubmittedAt: string | null; lastSubmittedAt: string | null; approvedAt: string | null; completedAt: string | null;
   submissionCount: number; returnCount: number; currentHolderNote: string | null;
-  type: { name: string }; project: { code: string; name: string }; contractor: { name: string } | null; department: { name: string };
+  type: { name: string }; project: { code: string; name: string } | null; projectText: string | null; contractor: { name: string } | null; department: { name: string };
   preparer: { fullName: string }; submitter: { fullName: string } | null; recipient: { name: string; organization: string | null } | null;
   currentHolder: { fullName: string } | null; currentDepartment: { name: string } | null; currentStep: { name: string } | null;
   status: { name: string; color: string; category: string };
@@ -143,7 +143,7 @@ function DocumentsInner() {
         </span>
       ) },
     { id: "type", header: "Loại hồ sơ", size: 190, meta: { label: "Loại hồ sơ" }, accessorFn: (r: Row) => r.type.name },
-    { id: "project", header: "Công trình", size: 120, meta: { label: "Công trình" }, cell: ({ row }: { row: { original: Row } }) => <span title={row.original.project.name}>{row.original.project.code}</span> },
+    { id: "project", header: "Công trình", size: 120, meta: { label: "Công trình" }, cell: ({ row }: { row: { original: Row } }) => <span title={row.original.project?.name ?? row.original.projectText ?? ""}>{row.original.project?.code ?? row.original.projectText}</span> },
     { id: "contractor", header: "CĐT / NCC / thầu phụ", size: 200, meta: { label: "CĐT / NCC / thầu phụ" }, accessorFn: (r: Row) => r.contractor?.name ?? "" },
     { id: "department", header: "Phòng ban trình", size: 170, meta: { label: "Phòng ban trình" }, accessorFn: (r: Row) => r.department.name },
     { id: "preparer", header: "Người lập", size: 150, meta: { label: "Người lập" }, accessorFn: (r: Row) => r.preparer.fullName },

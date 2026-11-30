@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "../src/lib/prisma";
-import { confirmPrint, createForm, deleteForm, formatFormCode, resubmitForm, updateForm, formState } from "../src/server/signingForms";
+import { confirmPrint, contentSchema, createForm, deleteForm, formatFormCode, resubmitForm, updateForm, formState } from "../src/server/signingForms";
 import { performAction } from "../src/server/workflow";
 import { deleteDocument } from "../src/server/documents";
 import { uploadDir } from "../src/server/storage";
@@ -169,5 +169,19 @@ describe("Phiếu trình ký", () => {
     await deleteDocument(f.documentId, me, undefined);
     assert.equal(await prisma.document.findUnique({ where: { id: f.documentId } }), null, "hồ sơ đã bị xóa hẳn");
     await assert.rejects(() => fs.access(path.join(uploadDir(), stored)), "file đính kèm đã bị xóa khỏi ổ đĩa");
+  });
+
+  test("nhập tay dự án ngoài danh mục: lưu được, hồ sơ giữ tên đã nhập, không thêm vào Danh mục", async () => {
+    const name = "Các công trình của CĐT test nhập tay";
+    const before = await prisma.project.count();
+    assert.equal(contentSchema.safeParse({ ...content, projectName: "  " }).success, false, "ô Dự án / Công trình trên phiếu bắt buộc nhập");
+    await assert.rejects(() => createForm({ documentId: null, newDocument: { ...newDoc!, projectId: null }, content: { ...content, projectName: "" }, reason: null }, me), /Chọn công trình/);
+    const f = await createForm({ documentId: null, newDocument: { ...newDoc!, projectId: null }, content: { ...content, projectName: name }, reason: null }, me);
+    const d = await prisma.document.findUniqueOrThrow({ where: { id: f.documentId } });
+    assert.equal(d.projectId, null);
+    assert.equal(d.projectText, name);
+    assert.equal(await prisma.project.count(), before, "không thêm công trình vào Danh mục");
+    await assert.rejects(() => prisma.document.update({ where: { id: f.documentId }, data: { projectText: " " } }), /Document_project_required/, "CSDL không cho hồ sơ thiếu công trình");
+    await deleteDocument(f.documentId, me, undefined);
   });
 });

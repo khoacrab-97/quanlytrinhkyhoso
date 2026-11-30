@@ -78,11 +78,11 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   // Chọn hồ sơ có sẵn -> tự điền nội dung phiếu
   useEffect(() => {
     if (editing || mode !== "existing" || !documentId) return;
-    api<{ doc: { title: string; departmentId: string; preparerId: string; project: { name: string; investor: string | null }; contractor: { name: string } | null; department: { name: string }; preparer: { fullName: string } } }>(`/api/documents/${documentId}`)
+    api<{ doc: { title: string; departmentId: string; preparerId: string; project: { name: string; investor: string | null } | null; projectText: string | null; contractor: { name: string } | null; department: { name: string }; preparer: { fullName: string } } }>(`/api/documents/${documentId}`)
       .then(({ doc }) => {
         setDocRef({ departmentId: doc.departmentId, preparerId: doc.preparerId });
         setC((x) => ({
-          ...x, docTitle: doc.title, projectName: doc.project.name, partnerName: doc.contractor?.name ?? doc.project.investor ?? "",
+          ...x, docTitle: doc.title, projectName: doc.project?.name ?? doc.projectText ?? "", partnerName: doc.contractor?.name ?? doc.project?.investor ?? "",
           departmentName: doc.department.name, preparerName: doc.preparer.fullName,
         }));
       })
@@ -187,7 +187,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
         if (mode === "new" && forOther && !preparerId) throw new Error("Chọn người được tạo hộ");
         const body = mode === "existing"
           ? { documentId, content: c, reason: resubmitNo > 0 ? reason : null }
-          : { newDocument: { ...nd, contractorId: nd.contractorId || null, docNumber: nd.docNumber || null, preparerId: forOther ? preparerId : null }, content: c };
+          : { newDocument: { ...nd, projectId: nd.projectId || null, contractorId: nd.contractorId || null, docNumber: nd.docNumber || null, preparerId: forOther ? preparerId : null }, content: c };
         if (mode === "existing" && !documentId) throw new Error("Chọn hồ sơ cần trình ký");
         const r = await api<{ id: string; code: string }>("/api/signing-forms", { method: "POST", json: body });
         toast("success", `Đã tạo phiếu ${r.code}. Kiểm tra lại bản xem trước rồi bấm In.`);
@@ -247,7 +247,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
                       </span>
                     </div>
                     <CatalogPick typed={typed} id={nd.projectId} text={txt.project} options={projectOpts} placeholder="— Chọn —" onPick={(v, t) => { setNew("projectId", v); setTxt((x) => ({ ...x, project: t })); if (!v) set("projectName", t); }} />
-                    {typed && <span className="mt-1 block text-xs text-slate-400">Phải có trong danh mục để lưu hồ sơ</span>}
+                    {typed && <span className="mt-1 block text-xs text-slate-400">{nd.projectId ? "Có trong danh mục" : "Ngoài danh mục: vẫn lưu được, báo cáo dùng đúng tên đã nhập (không thêm vào Danh mục)"}</span>}
                   </div>
                   <Field label="Phòng ban trình ký" required hint={canPickDept ? undefined : "Theo phòng ban của người lập"}><Select disabled={!canPickDept} value={nd.departmentId} onChange={(e) => setNew("departmentId", e.target.value)} placeholder="— Chọn —" options={lk.departments.map((d) => ({ value: d.id, label: d.name }))} /></Field>
                   <Field label="Chủ đầu tư / NCC / Thầu phụ" hint={project ? (project.partnerIds.length || project.investorId ? "Đối tác của dự án" : "Dự án chưa gắn đối tác (Danh mục > Công trình / dự án)") : "Chọn dự án trước"}>
@@ -263,7 +263,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
         <Card title={`${editing ? "" : "2. "}Nội dung phiếu (in đúng theo mẫu)`}>
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="Tên hồ sơ / Loại hồ sơ" required className="md:col-span-2"><textarea className="input" rows={2} value={c.docTitle} onChange={(e) => set("docTitle", e.target.value)} /></Field>
-            <Field label="Dự án / Công trình"><SuggestInput value={c.projectName} options={projectOpts} onChange={(v) => set("projectName", v)} /></Field>
+            <Field label="Dự án / Công trình" required><SuggestInput value={c.projectName} options={projectOpts} onChange={(v) => set("projectName", v)} /></Field>
             <Field label="Tên Chủ đầu tư / Nhà cung cấp / Thầu phụ…"><SuggestInput value={c.partnerName} options={contractorOpts} onChange={(v) => set("partnerName", v)} /></Field>
             <Field label="Ngày trình ký" required>
               <div className="flex flex-wrap items-center gap-3 text-sm">

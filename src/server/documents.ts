@@ -18,7 +18,9 @@ export const documentInputSchema = z.object({
   docNumber: z.string().trim().max(100).optional().nullable().transform((v) => v || null),
   title: z.string().trim().min(3, "Tên hồ sơ tối thiểu 3 ký tự").max(500),
   typeId: z.string().min(1, "Chọn loại hồ sơ"),
-  projectId: z.string().min(1, "Chọn công trình"),
+  projectId: optId,
+  /** Tên dự án / công trình nhập tay khi không chọn trong danh mục (không thêm vào Danh mục) */
+  projectText: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
   contractorId: optId,
   departmentId: z.string().min(1, "Chọn bộ phận lập"),
   preparerId: z.string().min(1, "Chọn người lập"),
@@ -30,17 +32,17 @@ export const documentInputSchema = z.object({
   customFields: z.record(z.string(), z.unknown()).optional().nullable(),
   readyToSubmit: z.boolean().optional(),
 });
-export type DocumentInput = z.infer<typeof documentInputSchema>;
+export type DocumentInput = Omit<z.infer<typeof documentInputSchema>, "projectText"> & { projectText?: string | null };
 
 async function validateRefs(input: DocumentInput) {
   const [type, project, dept, preparer] = await Promise.all([
     prisma.documentType.findUnique({ where: { id: input.typeId } }),
-    prisma.project.findUnique({ where: { id: input.projectId } }),
+    input.projectId ? prisma.project.findUnique({ where: { id: input.projectId } }) : null,
     prisma.department.findUnique({ where: { id: input.departmentId } }),
     prisma.user.findUnique({ where: { id: input.preparerId } }),
   ]);
   if (!type) throw new AppErrorLite(400, "Loại hồ sơ không hợp lệ");
-  if (!project) throw new AppErrorLite(400, "Công trình không hợp lệ");
+  if (input.projectId ? !project : !input.projectText) throw new AppErrorLite(400, input.projectId ? "Công trình không hợp lệ" : "Chọn công trình");
   if (!dept) throw new AppErrorLite(400, "Bộ phận không hợp lệ");
   if (!preparer) throw new AppErrorLite(400, "Người lập không hợp lệ");
   if (input.preparedDate.getTime() > Date.now() + 86_400_000) throw new AppErrorLite(400, "Ngày lập không được ở tương lai");
@@ -68,6 +70,7 @@ export async function createDocument(input: DocumentInput, actor: Actor, opts: {
         title: input.title,
         typeId: input.typeId,
         projectId: input.projectId,
+        projectText: input.projectId ? null : input.projectText,
         contractorId: input.contractorId,
         departmentId: input.departmentId,
         preparerId: input.preparerId,
@@ -100,7 +103,7 @@ export async function createDocument(input: DocumentInput, actor: Actor, opts: {
 }
 
 const TRACKED: (keyof DocumentInput)[] = [
-  "docNumber", "title", "typeId", "projectId", "contractorId", "departmentId", "preparerId", "submitterId",
+  "docNumber", "title", "typeId", "projectId", "projectText", "contractorId", "departmentId", "preparerId", "submitterId",
   "recipientId", "preparedDate", "priority", "notes", "customFields",
 ];
 
@@ -131,6 +134,7 @@ export async function updateDocument(id: string, input: DocumentInput, actor: Ac
         title: input.title,
         typeId: input.typeId,
         projectId: input.projectId,
+        projectText: input.projectId ? null : input.projectText,
         contractorId: input.contractorId,
         departmentId: input.departmentId,
         preparerId: input.preparerId,
@@ -155,7 +159,7 @@ export async function updateDocument(id: string, input: DocumentInput, actor: Ac
 }
 
 export const FIELD_LABELS: Record<string, string> = {
-  docNumber: "Số hồ sơ", title: "Tên hồ sơ", typeId: "Loại hồ sơ", projectId: "Công trình", contractorId: "Nhà thầu",
+  docNumber: "Số hồ sơ", title: "Tên hồ sơ", typeId: "Loại hồ sơ", projectId: "Công trình", projectText: "Công trình (nhập tay)", contractorId: "Nhà thầu",
   departmentId: "Bộ phận lập", preparerId: "Người lập", submitterId: "Người trình ký", recipientId: "Người nhận ký",
   preparedDate: "Ngày lập", priority: "Mức ưu tiên", notes: "Ghi chú", customFields: "Trường mở rộng",
 };
@@ -169,6 +173,7 @@ export async function copyDocument(id: string, actor: Actor, ip?: string | null)
       title: `${src.title} (bản sao)`,
       typeId: src.typeId,
       projectId: src.projectId,
+      projectText: src.projectText,
       contractorId: src.contractorId,
       departmentId: src.departmentId,
       preparerId: actor.id,

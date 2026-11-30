@@ -23,7 +23,7 @@ const txt = (max: number) => z.string().trim().max(max).optional().nullable().tr
 /** Nội dung các ô trên phiếu (in nguyên văn) */
 export const contentSchema = z.object({
   docTitle: z.string().trim().min(3, "Nhập Tên hồ sơ/Loại hồ sơ").max(500),
-  projectName: txt(300),
+  projectName: z.string().trim().min(1, "Nhập Dự án / Công trình").max(300),
   partnerName: txt(300),
   submitDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày trình ký không hợp lệ"),
   departmentName: txt(200),
@@ -44,7 +44,8 @@ export const createSchema = z.object({
   newDocument: z
     .object({
       typeId: z.string().min(1, "Chọn loại hồ sơ"),
-      projectId: z.string().min(1, "Chọn dự án/công trình"),
+      /** Bỏ trống khi nhập tay tên dự án ngoài danh mục: hồ sơ lấy tên ở ô Dự án / Công trình của phiếu */
+      projectId: optId,
       departmentId: z.string().min(1, "Chọn phòng ban"),
       contractorId: optId,
       recipientId: optId,
@@ -110,7 +111,7 @@ export async function createForm(input: z.infer<typeof createSchema>, user: Curr
       preparerId = p.id;
       departmentId = p.departmentId;
     }
-    if (nd.contractorId) {
+    if (nd.contractorId && nd.projectId) {
       const partners = await prisma.projectPartner.findMany({ where: { projectId: nd.projectId }, select: { contractorId: true } });
       const project = await prisma.project.findUnique({ where: { id: nd.projectId }, select: { investorId: true } });
       // Hợp lệ khi là đối tác của dự án hoặc là Chủ đầu tư của dự án
@@ -120,7 +121,7 @@ export async function createForm(input: z.infer<typeof createSchema>, user: Curr
     }
     const doc = await createDocument(
       {
-        docNumber: nd.docNumber, title: input.content.docTitle, typeId: nd.typeId, projectId: nd.projectId, contractorId: nd.contractorId,
+        docNumber: nd.docNumber, title: input.content.docTitle, typeId: nd.typeId, projectId: nd.projectId, projectText: nd.projectId ? null : input.content.projectName, contractorId: nd.contractorId,
         departmentId, preparerId, submitterId: preparerId, recipientId: nd.recipientId,
         preparedDate: new Date(), priority: 2, notes: null, customFields: null, readyToSubmit: true,
       },
@@ -348,7 +349,7 @@ export function listWhere(user: CurrentUser, p: z.infer<typeof listSchema>): Pri
 
 export const formListInclude = {
   createdBy: { select: { id: true, fullName: true } },
-  document: { select: { id: true, code: true, title: true, project: { select: { code: true, name: true } }, department: { select: { name: true } }, status: { select: { name: true, color: true } } } },
+  document: { select: { id: true, code: true, title: true, projectText: true, project: { select: { code: true, name: true } }, department: { select: { name: true } }, status: { select: { name: true, color: true } } } },
 } satisfies Prisma.SigningFormInclude;
 
 export async function listForms(user: CurrentUser, p: z.infer<typeof listSchema>) {

@@ -7,7 +7,10 @@ import { toInputDate } from "@/lib/dates";
 import { Button, Card, ErrorBox, Field, Select, Spinner, useToast } from "./ui";
 
 export type DocFormValue = {
-  docNumber: string; title: string; typeId: string; projectId: string; contractorId: string; departmentId: string; preparerId: string;
+  docNumber: string; title: string; typeId: string; projectId: string;
+  /** Tên công trình nhập tay ngoài danh mục (hồ sơ tạo từ phiếu trình ký) - giữ nguyên khi không chọn công trình */
+  projectText?: string;
+  contractorId: string; departmentId: string; preparerId: string;
   submitterId: string; recipientId: string; preparedDate: string; priority: number; notes: string; customFields: Record<string, unknown>;
 };
 
@@ -41,8 +44,8 @@ export function DocumentForm({ initial, id }: { initial?: Partial<DocFormValue>;
     try {
       const body = {
         ...v,
-        contractorId: v.contractorId || null, submitterId: v.submitterId || null, recipientId: v.recipientId || null,
-        docNumber: v.docNumber || null, notes: v.notes || null,
+        projectId: v.projectId || null, contractorId: v.contractorId || null, submitterId: v.submitterId || null, recipientId: v.recipientId || null,
+        docNumber: v.docNumber || null, notes: v.notes || null, projectText: v.projectId ? null : v.projectText || null,
       };
       const r = id
         ? await api<{ id: string }>(`/api/documents/${id}`, { method: "PATCH", json: body })
@@ -71,7 +74,7 @@ export function DocumentForm({ initial, id }: { initial?: Partial<DocFormValue>;
             <Select value={v.typeId} onChange={(e) => set("typeId", e.target.value)} placeholder="— Chọn loại hồ sơ —" options={lk.types.map((t) => ({ value: t.id, label: t.name }))} />
           </Field>
           <Field label="Công trình / dự án" required>
-            <Select value={v.projectId} onChange={(e) => setV((x) => ({ ...x, projectId: e.target.value, contractorId: "" }))} placeholder="— Chọn công trình —" options={lk.projects.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` }))} />
+            <Select value={v.projectId} onChange={(e) => setV((x) => ({ ...x, projectId: e.target.value, contractorId: "" }))} placeholder={!v.projectId && v.projectText ? `${v.projectText} (nhập tay, ngoài danh mục)` : "— Chọn công trình —"} options={lk.projects.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` }))} />
           </Field>
           <Field label="Chủ đầu tư / NCC / thầu phụ" hint={project?.investor ? `CĐT: ${project.investor}` : undefined}>
             <Select value={v.contractorId} onChange={(e) => set("contractorId", e.target.value)} placeholder="— Không —" options={partners.map((c) => ({ value: c.id, label: c.name }))} />

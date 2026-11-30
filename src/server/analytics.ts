@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { daysBetween, monthKey, monthLabel, pct, periodKey, periodLabel, round1 } from "@/lib/dates";
 import { documentScopeWhere } from "./scope";
 import type { CurrentUser } from "./session";
-import { STAGES, stageIndex } from "@/lib/constants";
+import { STAGES, projectLabel, stageIndex } from "@/lib/constants";
 
 export const FORMULAS = {
   total: "Số hồ sơ (chưa bị xóa) có ngày lập trong khoảng thời gian và thỏa bộ lọc",
@@ -66,7 +66,7 @@ function docWhere(user: CurrentUser, f: Filters, withDate = true): Prisma.Docume
 
 const docSelect = {
   id: true, code: true, title: true, preparedDate: true, firstSubmittedAt: true, lastSubmittedAt: true, approvedAt: true, completedAt: true,
-  returnCount: true, submissionCount: true, priority: true, lastActivityAt: true, departmentId: true, preparerId: true, currentHolderNote: true,
+  returnCount: true, submissionCount: true, priority: true, lastActivityAt: true, departmentId: true, preparerId: true, currentHolderNote: true, projectText: true,
   status: { select: { name: true, color: true, category: true, code: true } },
   type: { select: { id: true, name: true } },
   project: { select: { id: true, code: true, name: true } },
@@ -194,9 +194,9 @@ export async function dashboard(user: CurrentUser, f: Filters) {
     avgDays: avg(ds.map(processingDays).filter((x): x is number => x !== null)),
   })).sort((a, b) => b.total - a.total);
 
-  const byProject = [...groupCount(docs, (d) => d.project.code)].map(([code, ds]) => ({
-    code,
-    name: ds[0].project.name,
+  const byProject = [...groupCount(docs, (d) => d.project?.code ?? `#${d.projectText ?? ""}`)].map(([code, ds]) => ({
+    code: ds[0].project?.code ?? ds[0].projectText ?? "—",
+    name: ds[0].project?.name ?? ds[0].projectText ?? "—",
     total: ds.length,
     completed: ds.filter((d) => d.status.category === "COMPLETED").length,
     inProgress: ds.filter((d) => !["COMPLETED", "CANCELLED"].includes(d.status.category)).length,
@@ -212,7 +212,7 @@ export async function dashboard(user: CurrentUser, f: Filters) {
     .sort((a, b) => a.lastActivityAt.getTime() - b.lastActivityAt.getTime())
     .slice(0, 20)
     .map((d) => ({
-      id: d.id, code: d.code, title: d.title, project: d.project.code, department: d.department.name, status: d.status,
+      id: d.id, code: d.code, title: d.title, project: d.project?.code ?? d.projectText ?? "—", department: d.department.name, status: d.status,
       returnedAt: d.lastActivityAt, returnCount: d.returnCount, submissionCount: d.submissionCount, preparer: d.preparer.fullName,
     }));
 
@@ -296,7 +296,7 @@ export async function errorAnalytics(user: CurrentUser, f: Filters) {
   const byPreparer = dim((e) => e.doc.preparer.fullName);
   const byResponsible = dim((e) => (e.category.attributable ? e.responsible?.fullName ?? e.doc.preparer.fullName : undefined));
   const byDepartment = dim((e) => e.doc.department.name);
-  const byProject = dim((e) => `${e.doc.project.code} - ${e.doc.project.name}`);
+  const byProject = dim((e) => projectLabel(e.doc));
 
   const periodKeys = [...new Set(returns.map((r) => periodKey(r.returnedAt, period)))].sort();
   const byPeriod = periodKeys.map((k) => {
@@ -336,7 +336,7 @@ export async function reportSummary(user: CurrentUser, f: Filters) {
     };
   });
   const t = computeKpis(docs);
-  const byProject = [...groupCount(docs, (d) => `${d.project.code} - ${d.project.name}`)].map(([name, ds]) => {
+  const byProject = [...groupCount(docs, (d) => projectLabel(d))].map(([name, ds]) => {
     const k2 = computeKpis(ds);
     return { name, total: k2.total, completed: k2.completed, notCompleted: k2.total - k2.completed - k2.cancelled, returnedDocs: k2.returnedDocs, totalReturns: k2.totalReturns, completionRate: k2.completionRate };
   }).sort((a, b) => b.total - a.total);

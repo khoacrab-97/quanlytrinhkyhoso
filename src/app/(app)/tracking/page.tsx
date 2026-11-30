@@ -13,7 +13,7 @@ type Stamp = { at: string; by: string } | null;
 type Row = {
   id: string; code: string; title: string; submissionCount: number; returnCount: number; lastSubmittedAt: string | null;
   status: { id: string; code: string; name: string; color: string; category: string };
-  department: { name: string }; project: { code: string }; preparer: { fullName: string };
+  department: { name: string }; project: { code: string } | null; projectText: string | null; preparer: { fullName: string };
   stages: Record<string, Stamp>; latestForm: { id: string; code: string; status: string } | null; canProcess: boolean; canConfirm: boolean; canReturn: boolean;
 };
 type Res = { total: number; rows: Row[]; counts: Record<string, number>; pendingCount: number };
@@ -102,7 +102,7 @@ export default function TrackingPage() {
                       <td className="td max-w-xs">
                         <Link className="font-semibold text-brand-600 hover:underline" href={`/documents/${r.id}`}>{r.code}</Link>
                         <p className="truncate text-sm text-slate-700" title={r.title}>{r.title}</p>
-                        <p className="text-xs text-slate-400">{r.project.code} · {r.preparer.fullName}</p>
+                        <p className="text-xs text-slate-400">{r.project?.code ?? r.projectText} · {r.preparer.fullName}</p>
                       </td>
                       <td className="td">{r.department.name}</td>
                       <td className="td whitespace-nowrap">

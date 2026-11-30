@@ -395,8 +395,11 @@ model Document {
   title        String
   typeId       String
   type         DocumentType @relation(fields: [typeId], references: [id])
-  projectId    String
-  project      Project      @relation(fields: [projectId], references: [id])
+  /// Công trình trong danh mục; bỏ trống khi nhập tay tên ngoài danh mục (vd hồ sơ cho nhiều công trình của một CĐT)
+  projectId    String?
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  /// Tên dự án / công trình nhập tay (ngoài danh mục) - dùng cho báo cáo, không thêm vào Danh mục
+  projectText  String?
   contractorId String?
   contractor   Contractor?  @relation(fields: [contractorId], references: [id])
   departmentId String

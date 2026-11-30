@@ -45,7 +45,7 @@ export const GET = handler(async ({ req, user }) => {
       skip: (p.page - 1) * p.pageSize,
       take: p.pageSize,
       include: {
-        document: { select: { id: true, code: true, title: true, returnCount: true, project: { select: { code: true } }, preparer: { select: { fullName: true } }, status: { select: { name: true, color: true } } } },
+        document: { select: { id: true, code: true, title: true, returnCount: true, projectText: true, project: { select: { code: true } }, preparer: { select: { fullName: true } }, status: { select: { name: true, color: true } } } },
         errors: { include: { category: { select: { name: true } }, reason: { select: { name: true } } } },
         responsible: { select: { id: true, fullName: true } },
         receivedBy: { select: { fullName: true } },

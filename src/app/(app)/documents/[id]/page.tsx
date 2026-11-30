@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { api, useApi } from "@/lib/client";
 import { daysBetween, fmtDate, fmtDateTime, round1 } from "@/lib/dates";
-import { ACTIVITY_LABELS, FIX_STATUS_LABELS, PRIORITY_LABELS, STAGE_CONFIRM_LABEL, STATUS, stageIndex } from "@/lib/constants";
+import { ACTIVITY_LABELS, FIX_STATUS_LABELS, PRIORITY_LABELS, STAGE_CONFIRM_LABEL, STATUS, projectLabel, stageIndex } from "@/lib/constants";
 import { ActionDialog, ACTION_META } from "@/components/ActionDialog";
 import { useMe } from "@/components/AppShell";
 import { Badge, Button, Card, cx, Empty, ErrorBox, Field, Modal, Spinner, StatusBadge, Tabs, useConfirm, useToast } from "@/components/ui";
@@ -266,7 +266,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
               {doc.isSample && <Badge tone="gray">Dữ liệu mẫu</Badge>}
             </div>
             <h1 className="mt-2 text-xl font-bold text-slate-900">{doc.title}</h1>
-            <p className="mt-0.5 text-sm text-slate-500">{doc.docNumber ? `Số: ${doc.docNumber} · ` : ""}{doc.type.name} · {doc.project.code} - {doc.project.name}</p>
+            <p className="mt-0.5 text-sm text-slate-500">{doc.docNumber ? `Số: ${doc.docNumber} · ` : ""}{doc.type.name} · {projectLabel(doc)}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {perms.edit && <Link href={`/documents/${id}/edit`}><Button variant="secondary" icon={<Pencil className="h-4 w-4" />}>Sửa</Button></Link>}
@@ -507,8 +507,8 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
             <Info label="Số hồ sơ">{doc.docNumber}</Info>
             <Info label="Loại hồ sơ">{doc.type.name}</Info>
             <Info label="Mức ưu tiên">{PRIORITY_LABELS[doc.priority]}</Info>
-            <div className="col-span-2"><Info label="Công trình">{doc.project.code} - {doc.project.name}</Info></div>
-            <div className="col-span-2"><Info label="CĐT / NCC / thầu phụ">{doc.contractor?.name ?? doc.project.investor}</Info></div>
+            <div className="col-span-2"><Info label="Công trình">{projectLabel(doc)}{!doc.project && <span className="text-slate-400"> (nhập tay, ngoài danh mục)</span>}</Info></div>
+            <div className="col-span-2"><Info label="CĐT / NCC / thầu phụ">{doc.contractor?.name ?? doc.project?.investor}</Info></div>
             <Info label="Phòng ban trình ký">{doc.department.name}</Info>
             <Info label="Người lập">{doc.preparer.fullName}</Info>
             <Info label="Người nộp">{doc.submitter?.fullName}</Info>

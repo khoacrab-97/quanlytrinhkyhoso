@@ -88,6 +88,11 @@ export const ACTIVITY_LABELS: Record<string, string> = {
 
 export const PRIORITY_LABELS: Record<number, string> = { 1: "Gấp", 2: "Bình thường", 3: "Thấp" };
 
+/** Tên dự án / công trình của hồ sơ: theo danh mục, hoặc tên nhập tay ngoài danh mục */
+export function projectLabel(d: { project?: { code: string; name: string } | null; projectText?: string | null }) {
+  return d.project ? `${d.project.code} - ${d.project.name}` : d.projectText || "—";
+}
+
 /** Cấu hình mặc định (có thể sửa trong Quản trị hệ thống > Cấu hình) */
 export const DEFAULT_SETTINGS: Record<string, { value: string; label: string }> = {
   "form.reprintMinutes": { value: "60", label: "Phiếu trình ký: được in lại trong (phút) sau lần in đầu" },

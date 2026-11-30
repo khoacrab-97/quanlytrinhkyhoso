@@ -9,7 +9,7 @@ import { Badge, Button, Card, ErrorBox, KpiCard, PageHeader, Pagination, Select,
 
 type Ret = {
   id: string; returnedAt: string; fixedAt: string | null; fixStatus: string; requirement: string | null; returnedByName: string | null;
-  document: { id: string; code: string; title: string; returnCount: number; project: { code: string }; preparer: { fullName: string }; status: { name: string; color: string } };
+  document: { id: string; code: string; title: string; returnCount: number; project: { code: string } | null; projectText: string | null; preparer: { fullName: string }; status: { name: string; color: string } };
   errors: { id: string; resolved: boolean; description: string | null; customReason: string | null; category: { name: string }; reason: { name: string } | null }[];
   responsible: { fullName: string } | null; receivedBy: { fullName: string } | null; fromDepartment: { name: string } | null; _count: { attachments: number };
 };
@@ -72,7 +72,7 @@ export default function ReturnsPage() {
                       <td className="td whitespace-nowrap">{fmtDate(r.returnedAt)}</td>
                       <td className="td max-w-xs">
                         <Link onClick={(e) => e.stopPropagation()} href={`/documents/${r.document.id}`} className="font-semibold text-brand-600 hover:underline">{r.document.code}</Link>
-                        <span className="ml-1 text-xs text-slate-400">({r.document.project.code})</span>
+                        <span className="ml-1 text-xs text-slate-400">({r.document.project?.code ?? r.document.projectText})</span>
                         <p className="truncate text-xs text-slate-600" title={r.document.title}>{r.document.title}</p>
                         <span className="text-[11px] text-slate-400">Bị trả tổng {r.document.returnCount} lần · Lập: {r.document.preparer.fullName}</span>
                       </td>
