@@ -71,10 +71,10 @@ export function SigningSheet({ c, resubmitNo, reason, code, locked, footer }: { 
               <Cell h={9.7} bold>Trình ký lần</Cell>
               <Cell>
                 <div>{box(resubmitNo === 0)} Lần đầu</div>
-                <div>{box(resubmitNo > 0)} Trình lại - lần: {resubmitNo > 0 ? <b>{resubmitNo}</b> : ".…."}</div>
+                <div>{box(resubmitNo > 0)} Trình lần: {resubmitNo > 0 ? <b>{resubmitNo + 1}</b> : ".…."}</div>
               </Cell>
               <Cell>Lý do (nếu trình từ lần 2)</Cell>
-              <Cell>: {resubmitNo > 1 ? reason || DOTS : reason || ""}</Cell>
+              <Cell>: {resubmitNo > 0 ? reason || DOTS : ""}</Cell>
             </tr>
             <tr>
               <Cell span={4} h={8.4}>

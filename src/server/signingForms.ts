@@ -4,7 +4,7 @@
 //  - Phiếu ĐANG SOẠN được sửa; khi người dùng xác nhận đã in -> khóa nội dung,
 //    ghi nhận 1 lần trình ký vào hồ sơ (engine workflow) và bắt đầu tính hạn in lại.
 //  - Được in lại trong N phút (mặc định 60) kể từ lần in đầu; sau đó phải "Trình ký lại"
-//    (lý do bắt buộc từ lần trình lại thứ 2, số lần tự tăng).
+//    (bắt buộc nhập lý do, số lần tự tăng).
 // =============================================================
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -71,9 +71,8 @@ export function formCode(documentCode: string, resubmitNo: number) {
 
 const CLOSED = ["APPROVED", "COMPLETED", "CANCELLED"];
 
-/** Lý do bắt buộc từ lần trình lại thứ 2; trình lại lần 1 không cần lý do */
 function requireReason(resubmitNo: number, reason: string | null | undefined) {
-  if (resubmitNo > 1 && (!reason || reason.trim().length < 5)) {
+  if (resubmitNo > 0 && (!reason || reason.trim().length < 5)) {
     throw new AppErrorLite(400, `Đây là lần trình ký lại lần ${resubmitNo}: bắt buộc nhập lý do trình lại (tối thiểu 5 ký tự)`);
   }
 }
@@ -259,7 +258,7 @@ export async function confirmPrint(user: CurrentUser, id: string, ip?: string | 
   const resubmitNo = form.document.submissionCount;
   requireReason(resubmitNo, form.resubmitReason);
   const content = form.content as FormContent;
-  const note = resubmitNo > 0 ? `Phiếu ${form.code} - Trình ký lại lần ${resubmitNo}${form.resubmitReason ? `. Lý do: ${form.resubmitReason}` : ""}` : `Phiếu ${form.code} - Trình ký lần đầu`;
+  const note = resubmitNo > 0 ? `Phiếu ${form.code} - Trình ký lại lần ${resubmitNo}. Lý do: ${form.resubmitReason}` : `Phiếu ${form.code} - Trình ký lần đầu`;
 
   await performAction(
     form.documentId,
@@ -278,9 +277,9 @@ export async function confirmPrint(user: CurrentUser, id: string, ip?: string | 
   return { reprint: false };
 }
 
-/** Trình ký lại: tạo phiếu mới (sao chép nội dung), số lần tự tăng, bắt buộc lý do từ lần 2 */
+/** Trình ký lại: tạo phiếu mới (sao chép nội dung), số lần tự tăng, bắt buộc lý do */
 /**
- * Trình ký lại: tạo phiếu mới (đang soạn) để in ký lại, bắt buộc lý do từ lần trình lại thứ 2.
+ * Trình ký lại: tạo phiếu mới (đang soạn) để in ký lại, bắt buộc lý do.
  * Lỗi do Ban kiểm soát trả về được BKS ghi nhận khi bấm "Trả về" (không ghi ở đây).
  */
 export async function resubmitForm(user: CurrentUser, id: string, input: { reason: string }, ip?: string | null) {

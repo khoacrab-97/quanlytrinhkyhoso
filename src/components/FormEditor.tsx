@@ -274,10 +274,10 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
             </Field>
             <Field label="Phòng ban"><SuggestInput value={c.departmentName} options={deptOpts} onChange={(v) => set("departmentName", v)} /></Field>
             <Field label="Trình ký lần" hint="Hệ thống tự xác định theo số lần hồ sơ đã trình">
-              <div className="input bg-slate-50 font-semibold">{resubmitNo === 0 ? "☑ Lần đầu" : `☑ Trình lại - lần: ${resubmitNo}`}</div>
+              <div className="input bg-slate-50 font-semibold">{resubmitNo === 0 ? "☑ Lần đầu" : `☑ Trình lần: ${resubmitNo + 1}`}</div>
             </Field>
             {resubmitNo > 0 && (
-              <Field label="Lý do trình ký lại" required={resubmitNo > 1} hint={resubmitNo > 1 ? undefined : "Trình lại lần 1 không bắt buộc lý do"} className="md:col-span-2"><textarea className="input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+              <Field label="Lý do trình ký lại" required className="md:col-span-2"><textarea className="input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
             )}
             <Field label="Nội dung khác" className="md:col-span-2"><textarea className="input" rows={2} value={c.otherContent} onChange={(e) => set("otherContent", e.target.value)} /></Field>
             <Field label="Người lập"><input className="input" value={c.preparerName} onChange={(e) => set("preparerName", e.target.value)} /></Field>
