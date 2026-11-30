@@ -41,7 +41,9 @@ export function SigningSheet({ c, resubmitNo, reason, code, locked, footer }: { 
     <div className="print-sheet" data-locked={locked ? "true" : "false"} style={{ width: "198mm", fontFamily: "'Times New Roman', Times, serif", fontSize: "10pt", color: "#000", background: "#fff" }}>
       <div className="sheet-body">
         {code && <div style={{ fontSize: "9pt", fontWeight: 700, marginBottom: "1mm" }}>Mã phiếu: {code}</div>}
-        <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
+        {/* Khung ngoài nét đôi: viền mảnh bên ngoài, viền đậm sát bảng */}
+        <div style={{ border: b, padding: "0.5mm" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", border: "2px solid #000" }}>
           <colgroup>
             <col style={{ width: "21.3%" }} />
             <col style={{ width: "25.7%" }} />
@@ -101,6 +103,7 @@ export function SigningSheet({ c, resubmitNo, reason, code, locked, footer }: { 
             </tr>
           </tbody>
         </table>
+        </div>
         {footer && (
           <div style={{ fontSize: "7pt", color: "#555", textAlign: "right", marginTop: "1mm" }}>
             {footer}
