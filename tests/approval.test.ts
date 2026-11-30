@@ -54,6 +54,7 @@ after(async () => {
 });
 
 const status = async () => (await prisma.document.findUniqueOrThrow({ where: { id: ids.doc }, include: { status: true } })).status.code;
+const pings = (who: string) => prisma.notification.count({ where: { userId: u[who].id, type: "PENDING_APPROVAL", documentId: ids.doc } });
 const advance = (who: string, stage: string) => performAction(ids.doc, { action: "advance", stage: stage as never }, u[who]);
 const pendingIds = async (who: string) =>
   (await prisma.document.findMany({ where: { AND: [{ id: ids.doc }, pendingForWhere(await loadApprover(prisma, u[who].id))] }, select: { id: true } })).map((d) => d.id);
@@ -66,6 +67,9 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     await assert.rejects(() => advance("qlpb", "STAGE_MANAGER"), /Chỉ Phụ trách liên quan/);
     assert.deepEqual(await pendingIds("ptlq1"), [ids.doc], "hiện trong Chờ tôi xác nhận của PTLQ đúng khối");
     assert.deepEqual(await pendingIds("ptlq2"), []);
+    assert.equal(await pings("ptlq1"), 1, "PTLQ đúng khối được nhắc");
+    assert.equal(await pings("ptlq2"), 0, "PTLQ khối khác không bị nhắc");
+    assert.equal(await pings("qlpb"), 0);
   });
 
   test("Không được xác nhận vượt giai đoạn", async () => {
@@ -77,6 +81,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     assert.equal(await status(), "STAGE_MANAGER");
     await assert.rejects(() => advance("ptlq1", "STAGE_BKS"), /Chỉ Quản lý phòng ban/);
     assert.deepEqual(await pendingIds("qlpb"), [ids.doc]);
+    assert.equal(await pings("qlpb"), 1, "Quản lý phòng ban được nhắc");
   });
 
   test("Đang duyệt: không đổi được phòng ban / người lập để giành thẩm quyền", async () => {
@@ -94,6 +99,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     await advance("qlpb", "STAGE_BKS");
     assert.equal(await status(), "STAGE_BKS");
     assert.deepEqual(await pendingIds("bks"), [ids.doc], "BKS thấy hồ sơ của phòng khác");
+    assert.equal(await pings("bks"), 1, "Ban kiểm soát được nhắc");
   });
 
   test("Đang ở Ban kiểm soát: người lập không rút về trình lại được", async () => {

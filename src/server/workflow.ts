@@ -10,7 +10,7 @@ import type { ActivityType, DocumentStatus, Prisma, StatusCategory } from "@pris
 import { prisma } from "@/lib/prisma";
 import { NO_WITHDRAW_STAGES, noWithdrawMessage, STAGES, STATUS, stageIndex } from "@/lib/constants";
 import { audit, notify } from "./audit";
-import { canConfirm, canReturn, loadApprover, WAITING_FOR } from "./approval";
+import { approverUserWhere, canConfirm, canReturn, loadApprover, WAITING_FOR } from "./approval";
 import { AppErrorLite } from "./errors";
 
 export type Actor = { id: string; role: string; departmentId: string | null; fullName?: string };
@@ -372,6 +372,17 @@ export async function performAction(documentId: string, input: ActionInput, acto
       if (newStatus && newStatus.id !== doc.statusId) {
         docUpdate.statusId = newStatus.id;
         await addStatusHistory(tx, doc.id, doc.status, newStatus, actor.id, at, [summary, "note" in input ? input.note : null].filter(Boolean).join(". "));
+        // Nhắc người có thẩm quyền ở giai đoạn mới: Phụ trách liên quan / Quản lý phòng ban / Ban kiểm soát
+        const prep = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true } });
+        const who = approverUserWhere({ statusCode: newStatus.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null });
+        if (who) {
+          const users = await tx.user.findMany({ where: who, select: { id: true } });
+          await notify(tx, {
+            userIds: users.map((u) => u.id), type: "PENDING_APPROVAL",
+            title: `Hồ sơ chờ bạn xác nhận: ${newStatus.name}`, message: `${doc.code} - ${doc.title}`,
+            documentId: doc.id, excludeUserId: actor.id,
+          });
+        }
       }
       await tx.document.update({ where: { id: doc.id }, data: docUpdate });
       await audit({ userId: actor.id, action: `document.${input.action}`, entity: "Document", entityId: doc.id, detail: { code: doc.code, summary, input }, ip }, tx);

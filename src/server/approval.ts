@@ -57,6 +57,22 @@ export function canConfirm(a: Approver, d: ApprovalDoc) {
   }
 }
 
+/** Người dùng có thẩm quyền xác nhận giai đoạn hồ sơ đang chờ (cùng quy tắc với canConfirm, không gồm Quản trị viên) */
+export function approverUserWhere(d: ApprovalDoc): Prisma.UserWhereInput | null {
+  const base = { active: true, deletedAt: null };
+  switch (d.statusCode) {
+    case STATUS.STAGE_CHECK:
+      return { ...base, isRelatedPerson: true, departmentId: d.departmentId, ...(d.preparerDivisionId ? { divisionId: d.preparerDivisionId } : {}) };
+    case STATUS.STAGE_MANAGER:
+      return { ...base, isDeptManager: true, departmentId: d.departmentId };
+    case STATUS.STAGE_BKS:
+    case STATUS.STAGE_CEO:
+      return { ...base, department: { code: BKS_DEPARTMENT_CODE } };
+    default:
+      return null;
+  }
+}
+
 /** Chỉ Ban kiểm soát được trả hồ sơ, khi hồ sơ đang ở giai đoạn Ban kiểm soát */
 export function canReturn(a: Approver, d: ApprovalDoc) {
   return d.statusCode === STATUS.STAGE_BKS && (a.role === "ADMIN" || a.isBks);
