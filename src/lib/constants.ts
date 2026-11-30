@@ -90,7 +90,6 @@ export const PRIORITY_LABELS: Record<number, string> = { 1: "Gấp", 2: "Bình t
 
 /** Cấu hình mặc định (có thể sửa trong Quản trị hệ thống > Cấu hình) */
 export const DEFAULT_SETTINGS: Record<string, { value: string; label: string }> = {
-  "document.codePrefix": { value: "HS", label: "Tiền tố mã hồ sơ" },
   "form.reprintMinutes": { value: "60", label: "Phiếu trình ký: được in lại trong (phút) sau lần in đầu" },
 };
 

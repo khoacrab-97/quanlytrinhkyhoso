@@ -13,7 +13,7 @@ import { audit, getSettings, numSetting } from "./audit";
 import { AppErrorLite } from "./errors";
 import { createDocument, purgeDocument } from "./documents";
 import { canModifyDocument, documentScopeWhere } from "./scope";
-import { performAction } from "./workflow";
+import { formatFormCode, performAction } from "./workflow";
 import { NO_WITHDRAW_STAGES, noWithdrawMessage } from "@/lib/constants";
 import { BKS_DEPARTMENT_CODE } from "./approval";
 import type { CurrentUser } from "./session";
@@ -62,19 +62,11 @@ export async function reprintMinutes() {
   return numSetting(await getSettings(), "form.reprintMinutes", 60);
 }
 
-/** Mã phiếu: Mã phòng - Năm - Tháng - 4 số (vd DA-2026-11-0001); số thứ tự đếm riêng theo phòng ban, mỗi tháng bắt đầu lại từ 0001 */
-export function formatFormCode(deptCode: string, at: Date, seq: number) {
-  // Năm/tháng theo giờ Việt Nam (tránh lệch tháng khi máy chủ chạy giờ UTC)
-  const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit" }).format(at).split("-");
-  return `${deptCode}-${y}-${m}-${String(seq).padStart(4, "0")}`;
-}
+export { formatFormCode };
 
-async function nextFormCode(tx: Prisma.TransactionClient, departmentId: string) {
-  const dept = await tx.department.findUniqueOrThrow({ where: { id: departmentId }, select: { code: true } });
-  const prefix = formatFormCode(dept.code, new Date(), 0).slice(0, -5); // "DA-2026-11"
-  const key = `ptk-${prefix}`;
-  const c = await tx.counter.upsert({ where: { key }, create: { key, value: 1 }, update: { value: { increment: 1 } } });
-  return `${prefix}-${String(c.value).padStart(4, "0")}`;
+/** Mã phiếu = mã hồ sơ; phiếu trình ký lại thêm "." + số lần 2 chữ số (vd DA-2026-11-0001.01) */
+export function formCode(documentCode: string, resubmitNo: number) {
+  return resubmitNo > 0 ? `${documentCode}.${String(resubmitNo).padStart(2, "0")}` : documentCode;
 }
 
 const CLOSED = ["APPROVED", "COMPLETED", "CANCELLED"];
@@ -141,14 +133,12 @@ export async function createForm(input: z.infer<typeof createSchema>, user: Curr
   const doc = await loadDocForForm(user, documentId);
   const resubmitNo = doc.submissionCount;
   requireReason(resubmitNo, input.reason);
-  const form = await prisma.$transaction(async (tx) =>
-    tx.signingForm.create({
-      data: {
-        code: await nextFormCode(tx, doc.departmentId), documentId: doc.id, resubmitNo, resubmitReason: resubmitNo > 0 ? input.reason : null,
-        content: input.content, createdById: user.id,
-      },
-    }),
-  );
+  const form = await prisma.signingForm.create({
+    data: {
+      code: formCode(doc.code, resubmitNo), documentId: doc.id, resubmitNo, resubmitReason: resubmitNo > 0 ? input.reason : null,
+      content: input.content, createdById: user.id,
+    },
+  });
   await audit({ userId: user.id, action: "form.create", entity: "SigningForm", entityId: form.id, detail: { code: form.code, document: doc.code, resubmitNo }, ip });
   return form;
 }
@@ -280,7 +270,7 @@ export async function confirmPrint(user: CurrentUser, id: string, ip?: string | 
   // Khóa phiếu: điều kiện status = DRAFT để chống bấm xác nhận 2 lần đồng thời
   const locked = await prisma.signingForm.updateMany({
     where: { id, status: "DRAFT" },
-    data: { status: "PRINTED", printedAt: now, printCount: 1, resubmitNo, content: { ...content } },
+    data: { status: "PRINTED", printedAt: now, printCount: 1, resubmitNo, code: formCode(form.document.code, resubmitNo), content: { ...content } },
   });
   if (!locked.count) throw new AppErrorLite(409, "Phiếu đã được xác nhận in trước đó");
   await prisma.signingFormPrint.create({ data: { formId: id, printedById: user.id, printedAt: now } });
@@ -312,9 +302,7 @@ export async function resubmitForm(user: CurrentUser, id: string, input: { reaso
     ...old,
     submitDate: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`,
   };
-  const created = await prisma.$transaction(async (tx) =>
-    tx.signingForm.create({ data: { code: await nextFormCode(tx, form.document.departmentId), documentId: form.documentId, resubmitNo, resubmitReason: reason.trim() || null, content, createdById: user.id } }),
-  );
+  const created = await prisma.signingForm.create({ data: { code: formCode(form.document.code, resubmitNo), documentId: form.documentId, resubmitNo, resubmitReason: reason.trim() || null, content, createdById: user.id } });
   await audit({ userId: user.id, action: "form.resubmit", entity: "SigningForm", entityId: created.id, detail: { from: form.code, code: created.code, resubmitNo, reason }, ip });
   return created;
 }

@@ -55,14 +55,12 @@ async function validateRefs(input: DocumentInput) {
 
 export async function createDocument(input: DocumentInput, actor: Actor, opts: { isSample?: boolean; ip?: string | null } = {}) {
   await validateRefs(input);
-  const prefixRow = await prisma.systemSetting.findUnique({ where: { key: "document.codePrefix" } });
-  const prefix = prefixRow?.value || "HS";
 
   return prisma.$transaction(async (tx) => {
     const status = await tx.documentStatus.findUniqueOrThrow({
       where: { code: STATUS.PREPARING },
     });
-    const code = await nextDocumentCode(tx, prefix, input.preparedDate);
+    const code = await nextDocumentCode(tx, input.departmentId);
     const doc = await tx.document.create({
       data: {
         code,

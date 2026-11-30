@@ -18,7 +18,6 @@ export const PUT = handler(
         const n = Number(value);
         if (!Number.isFinite(n) || n < 0 || n > 365) throw badRequest(`${DEFAULT_SETTINGS[key].label}: phải là số từ 0 đến 365`);
       }
-      if (key === "document.codePrefix" && !/^[A-Z0-9]{1,10}$/.test(value)) throw badRequest("Tiền tố mã chỉ gồm chữ in hoa và số (tối đa 10 ký tự)");
       await prisma.systemSetting.upsert({ where: { key }, create: { key, value, label: DEFAULT_SETTINGS[key].label }, update: { value } });
     }
     await audit({ userId: user.id, action: "settings.update", entity: "SystemSetting", detail: body, ip: clientIp(req) });

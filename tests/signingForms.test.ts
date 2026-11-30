@@ -53,6 +53,7 @@ describe("Phiếu trình ký", () => {
     assert.equal(f.resubmitNo, 0);
     assert.ok(f.code.startsWith(`${f.document.department.code}-`), "mã phiếu bắt đầu bằng mã phòng");
     assert.match(f.code, /-\d{4}-\d{2}-\d{4}$/);
+    assert.equal(f.code, f.document.code, "mã phiếu lần đầu = mã hồ sơ");
     await updateForm(me, formId, { content: { ...content, otherContent: "Bổ sung bản gốc" } });
   });
 
@@ -90,6 +91,8 @@ describe("Phiếu trình ký", () => {
     assert.equal(f2.resubmitNo, 1);
     assert.equal(f2.status, "DRAFT");
     assert.equal(f2.resubmitReason, null);
+    const docCode = (await prisma.document.findUniqueOrThrow({ where: { id: docId } })).code;
+    assert.equal(f2.code, `${docCode}.01`, "phiếu trình lại lần 1 = mã hồ sơ + .01");
     // phiếu cũ không còn là phiếu mới nhất
     await assert.rejects(() => resubmitForm(me, formId, { reason: "Lý do khác nữa" }), /phiếu mới nhất/);
 
@@ -114,6 +117,7 @@ describe("Phiếu trình ký", () => {
     await assert.rejects(() => resubmitForm(me, latest.id, { reason: "abc" }), /bắt buộc nhập lý do/);
     const f = await resubmitForm(me, latest.id, { reason: "Sai số liệu bảng tổng hợp" });
     assert.equal(f.resubmitNo, 2);
+    assert.match(f.code, /\.02$/);
     assert.equal(f.resubmitReason, "Sai số liệu bảng tổng hợp");
     const d = await prisma.document.findUniqueOrThrow({ where: { id: docId }, include: { status: true, returns: { include: { errors: true } } } });
     assert.equal(d.status.code, "BKS_RETURNED");
@@ -144,6 +148,7 @@ describe("Phiếu trình ký", () => {
     await assert.rejects(() => createForm({ documentId: docId, newDocument: null, content, reason: null }, me), /bắt buộc nhập lý do/);
     const f3 = await createForm({ documentId: docId, newDocument: null, content, reason: "Trình lại sau khi bổ sung hồ sơ" }, me);
     assert.equal(f3.resubmitNo, 3);
+    assert.match(f3.code, /\.03$/);
     await assert.rejects(() => createForm({ documentId: docId, newDocument: null, content, reason: "Thêm phiếu nữa" }, me), /phiếu chưa in/);
   });
 

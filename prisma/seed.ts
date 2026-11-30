@@ -246,14 +246,12 @@ async function seedSample() {
   };
 
   // Phiếu trình ký mẫu: mỗi lần in nộp là một phiếu đã in (để trang Phiếu trình ký có số liệu)
-  const year = new Date().getFullYear();
-  let formNo = (await prisma.counter.findUnique({ where: { key: `ptk-${year}` } }))?.value ?? 0;
-  const addForm = async (doc: { id: string; title: string }, preparer: (typeof users)[number], project: (typeof projects)[number], partner: string, resubmitNo: number, reason: string | null, at: Date) => {
-    formNo++;
+  // Mã phiếu = mã hồ sơ; phiếu trình lại thêm "." + số lần 2 chữ số
+  const addForm = async (doc: { id: string; title: string; code: string }, preparer: (typeof users)[number], project: (typeof projects)[number], partner: string, resubmitNo: number, reason: string | null, at: Date) => {
     const printCount = rnd() < 0.2 ? 2 : 1;
     await prisma.signingForm.create({
       data: {
-        code: `PTK-${year}-${String(formNo).padStart(5, "0")}`, documentId: doc.id, resubmitNo, resubmitReason: reason, status: "PRINTED",
+        code: resubmitNo ? `${doc.code}.${String(resubmitNo).padStart(2, "0")}` : doc.code, documentId: doc.id, resubmitNo, resubmitReason: reason, status: "PRINTED",
         createdById: preparer.id, createdAt: at, printedAt: at, printCount,
         content: {
           docTitle: doc.title, projectName: project.name, partnerName: partner, submitDate: at.toISOString().slice(0, 10),
@@ -353,7 +351,6 @@ async function seedSample() {
   }
   console.log(`✔ Đã tạo ${created} hồ sơ MẪU (isSample = true) kèm phiếu trình ký, giai đoạn và lần Ban kiểm soát trả`);
   console.log("  Tài khoản mẫu: giamdoc, truongpda, truongpkt, chihuy1, ketoantruong, nv.an, nv.binh, ... / Matkhau@123");
-  await prisma.counter.upsert({ where: { key: `ptk-${year}` }, create: { key: `ptk-${year}`, value: formNo }, update: { value: formNo } });
 }
 
 seedBase()

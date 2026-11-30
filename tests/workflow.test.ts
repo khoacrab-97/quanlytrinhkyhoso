@@ -46,7 +46,7 @@ describe("Luồng 4 giai đoạn, Ban kiểm soát trả nhiều lần", () => {
   test("hồ sơ mới: Đang soạn phiếu, mã tự sinh, không có hạn xử lý", async () => {
     const d = await load();
     assert.equal(d.status.code, "PREPARING");
-    assert.match(d.code, /^HS-\d{4}-\d{5}$/);
+    assert.match(d.code, /^[A-Z0-9]+-\d{4}-\d{2}-\d{4}$/, "mã hồ sơ cùng kiểu mã phiếu: Mã phòng-Năm-Tháng-4 số");
     assert.equal(d.dueDate, null);
   });
 
