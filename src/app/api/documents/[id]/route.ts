@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { can } from "@/lib/permissions";
 import { handler, parseBody, clientIp, notFound } from "@/server/api";
-import { documentInputSchema, softDeleteDocument, updateDocument } from "@/server/documents";
+import { deleteDocument, documentInputSchema, updateDocument } from "@/server/documents";
 import { canModifyDocument, documentScopeWhere } from "@/server/scope";
 import { allowedActions } from "@/server/workflow";
 import { loadModifiable } from "@/server/guards";
@@ -89,8 +89,9 @@ export const PATCH = handler<P>(
 export const DELETE = handler<P>(
   async ({ req, user, params }) => {
     await loadModifiable(user, params.id);
-    const { reason } = await parseBody(req, z.object({ reason: z.string().trim().min(3, "Nhập lý do xóa (tối thiểu 3 ký tự)") }));
-    await softDeleteDocument(params.id, user, reason, clientIp(req));
+    // Quản trị viên xóa hẳn, không cần lý do; người khác bắt buộc nhập lý do
+    const { reason } = user.role === "ADMIN" ? { reason: undefined } : await parseBody(req, z.object({ reason: z.string().trim().min(3, "Nhập lý do xóa (tối thiểu 3 ký tự)") }));
+    await deleteDocument(params.id, user, reason, clientIp(req));
     return { ok: true };
   },
   { perm: "document.delete" },

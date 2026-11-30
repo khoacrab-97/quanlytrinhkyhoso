@@ -1,14 +1,19 @@
 // Kiểm thử quy tắc phiếu trình ký: in -> khóa, in lại trong 60 phút, quá hạn phải trình ký lại có lý do.
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { prisma } from "../src/lib/prisma";
 import { confirmPrint, createForm, deleteForm, formatFormCode, resubmitForm, updateForm, formState } from "../src/server/signingForms";
 import { performAction } from "../src/server/workflow";
+import { deleteDocument } from "../src/server/documents";
+import { uploadDir } from "../src/server/storage";
 import type { CurrentUser } from "../src/server/session";
 
 let me: CurrentUser;
 let docId = "";
 let formId = "";
+let newDoc: Parameters<typeof createForm>[0]["newDocument"] = null;
 const content = {
   docTitle: "Công văn cam kết hoàn thành HĐ & PLHĐ số 10/2025/PLHĐ", projectName: "Trung tâm triển lãm quy hoạch", partnerName: "Ban QLDA",
   submitDate: "2026-11-25", departmentName: "Phòng Dự án", otherContent: "", preparerName: "Quản trị hệ thống", relatedPersonName: "", managerName: "",
@@ -19,7 +24,8 @@ before(async () => {
   me = { id: u.id, username: u.username, fullName: u.fullName, role: "ADMIN", dataScope: "ALL", departmentId: u.departmentId, departmentName: null, divisionId: null, position: null, projectIds: [], preferences: {}, isBks: false, approvalRole: "ADMIN", catalogGrants: [] };
   // Dự án riêng của file test (các file test chạy song song), xóa sau khi chạy
   const [t, p, d] = await Promise.all([prisma.documentType.findFirstOrThrow(), prisma.project.upsert({ where: { code: "TEST-SF" }, update: {}, create: { code: "TEST-SF", name: "Công trình test phiếu" } }), prisma.department.findFirstOrThrow()]);
-  const f = await createForm({ documentId: null, newDocument: { typeId: t.id, projectId: p.id, departmentId: d.id, contractorId: null, recipientId: null, preparerId: null, docNumber: null }, content, reason: null }, me);
+  newDoc = { typeId: t.id, projectId: p.id, departmentId: d.id, contractorId: null, recipientId: null, preparerId: null, docNumber: null };
+  const f = await createForm({ documentId: null, newDocument: newDoc, content, reason: null }, me);
   formId = f.id;
   docId = f.documentId;
   await prisma.document.update({ where: { id: docId }, data: { isSample: true } });
@@ -140,11 +146,23 @@ describe("Phiếu trình ký", () => {
     await assert.rejects(() => createForm({ documentId: docId, newDocument: null, content, reason: "Thêm phiếu nữa" }, me), /phiếu chưa in/);
   });
 
-  test("phiếu đã in: chỉ Quản trị viên xóa được, xóa luôn hồ sơ", async () => {
+  test("phiếu đã in: chỉ Quản trị viên xóa được, xóa hẳn hồ sơ", async () => {
     const printed = await prisma.signingForm.findFirstOrThrow({ where: { documentId: docId, status: "PRINTED" } });
     const manager = { ...me, role: "MANAGER" as const, approvalRole: "STAFF" as const };
     await assert.rejects(() => deleteForm(manager, printed.id), /chỉ Quản trị viên/);
     assert.deepEqual(await deleteForm(me, printed.id), { documentDeleted: true });
-    assert.ok((await prisma.document.findUniqueOrThrow({ where: { id: docId } })).deletedAt, "hồ sơ đã bị xóa");
+    assert.equal(await prisma.document.findUnique({ where: { id: docId } }), null, "hồ sơ đã bị xóa hẳn");
+    assert.equal(await prisma.signingForm.count({ where: { documentId: docId } }), 0, "không còn phiếu nào của hồ sơ");
+  });
+
+  test("Quản trị viên xóa hồ sơ: xóa hẳn kèm file đính kèm, không cần lý do", async () => {
+    const f = await createForm({ documentId: null, newDocument: newDoc, content, reason: null }, me);
+    const stored = `test-${Date.now()}.txt`;
+    await fs.mkdir(uploadDir(), { recursive: true });
+    await fs.writeFile(path.join(uploadDir(), stored), "x");
+    await prisma.attachment.create({ data: { documentId: f.documentId, fileName: "a.txt", storedName: stored, mimeType: "text/plain", size: 1, uploadedById: me.id } });
+    await deleteDocument(f.documentId, me, undefined);
+    assert.equal(await prisma.document.findUnique({ where: { id: f.documentId } }), null, "hồ sơ đã bị xóa hẳn");
+    await assert.rejects(() => fs.access(path.join(uploadDir(), stored)), "file đính kèm đã bị xóa khỏi ổ đĩa");
   });
 });

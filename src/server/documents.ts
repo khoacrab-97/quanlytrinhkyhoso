@@ -1,4 +1,6 @@
 // Dịch vụ quản lý hồ sơ: tạo, sửa, sao chép, xóa mềm, truy vấn danh sách.
+import fs from "node:fs/promises";
+import path from "node:path";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -6,6 +8,7 @@ import { STATUS } from "@/lib/constants";
 import { audit } from "./audit";
 import { AppErrorLite } from "./errors";
 import { documentScopeWhere } from "./scope";
+import { uploadDir } from "./storage";
 import { nextDocumentCode, type Actor } from "./workflow";
 import type { CurrentUser } from "./session";
 
@@ -185,7 +188,15 @@ export async function copyDocument(id: string, actor: Actor, ip?: string | null)
   return doc;
 }
 
-export async function softDeleteDocument(id: string, user: CurrentUser, reason: string, ip?: string | null) {
+/** Xóa hẳn hồ sơ: mọi phiếu, lịch sử, thông báo (xóa dây chuyền trong CSDL) và file đính kèm trên ổ đĩa */
+export async function purgeDocument(id: string) {
+  const files = await prisma.attachment.findMany({ where: { documentId: id }, select: { storedName: true } });
+  await prisma.document.delete({ where: { id } });
+  for (const f of files) await fs.rm(path.join(uploadDir(), f.storedName), { force: true });
+}
+
+/** Quản trị viên: xóa hẳn, không cần lý do. Người khác: xóa mềm (ẩn hồ sơ), bắt buộc lý do. */
+export async function deleteDocument(id: string, user: CurrentUser, reason: string | undefined, ip?: string | null) {
   const doc = await prisma.document.findFirst({ where: { AND: [{ id }, documentScopeWhere(user)] }, include: { status: true } });
   if (!doc) throw new AppErrorLite(404, "Hồ sơ không tồn tại");
   if (user.role === "STAFF") {
@@ -195,6 +206,12 @@ export async function softDeleteDocument(id: string, user: CurrentUser, reason: 
     }
   }
   if (user.role === "VIEWER") throw new AppErrorLite(403, "Bạn không có quyền xóa hồ sơ");
+  if (user.role === "ADMIN") {
+    await purgeDocument(id);
+    await audit({ userId: user.id, action: "document.purge", entity: "Document", entityId: id, detail: { code: doc.code, title: doc.title }, ip });
+    return;
+  }
+  if (!reason) throw new AppErrorLite(400, "Nhập lý do xóa (tối thiểu 3 ký tự)");
   await prisma.document.update({ where: { id }, data: { deletedAt: new Date() } });
   await audit({ userId: user.id, action: "document.delete", entity: "Document", entityId: id, detail: { code: doc.code, title: doc.title, reason }, ip });
 }

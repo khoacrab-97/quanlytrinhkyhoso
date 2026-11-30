@@ -119,12 +119,11 @@ function DocumentsInner() {
     }
   };
 
-  // Quản trị viên xóa hồ sơ ngay trên danh sách (xóa mềm, như nút Xóa trong trang chi tiết)
+  // Quản trị viên xóa hẳn hồ sơ ngay trên danh sách, không cần lý do
   const delDoc = async (r: Row) => {
-    const reason = await confirm("Xóa hồ sơ", <>Hồ sơ <b>{r.code}</b> sẽ bị ẩn khỏi hệ thống (xóa mềm, lịch sử vẫn lưu trong nhật ký). Tiếp tục?</>, { danger: true, input: "Lý do xóa" });
-    if (!reason) return;
+    if (!(await confirm("Xóa hồ sơ", <>Hồ sơ <b>{r.code}</b> sẽ bị xóa hẳn khỏi hệ thống, kèm mọi phiếu, lịch sử và file đính kèm. Không khôi phục được. Tiếp tục?</>, { danger: true }))) return;
     try {
-      await api(`/api/documents/${r.id}`, { method: "DELETE", json: { reason } });
+      await api(`/api/documents/${r.id}`, { method: "DELETE" });
       toast("success", "Đã xóa hồ sơ");
       mutate();
     } catch (e) {

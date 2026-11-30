@@ -105,7 +105,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
 
   // Quản trị viên xóa phiếu đã in (đang trình hoặc đã xong): xóa luôn hồ sơ của phiếu
   const removePrinted = async () => {
-    if (!(await confirm("Xóa phiếu và hồ sơ", `Xóa phiếu ${form.code} cùng hồ sơ ${form.document.code}? Hồ sơ và mọi phiếu của hồ sơ sẽ không còn trong danh sách, theo dõi và báo cáo.`, { danger: true }))) return;
+    if (!(await confirm("Xóa phiếu và hồ sơ", `Xóa phiếu ${form.code} cùng hồ sơ ${form.document.code}? Hồ sơ sẽ bị xóa hẳn khỏi hệ thống, kèm mọi phiếu, lịch sử và file đính kèm. Không khôi phục được.`, { danger: true }))) return;
     try {
       await api(`/api/signing-forms/${id}`, { method: "DELETE" });
       toast("success", "Đã xóa phiếu và hồ sơ");

@@ -9,6 +9,7 @@ import { api, useApi } from "@/lib/client";
 import { daysBetween, fmtDate, fmtDateTime, round1 } from "@/lib/dates";
 import { ACTIVITY_LABELS, FIX_STATUS_LABELS, PRIORITY_LABELS, STAGE_CONFIRM_LABEL, STATUS, stageIndex } from "@/lib/constants";
 import { ActionDialog, ACTION_META } from "@/components/ActionDialog";
+import { useMe } from "@/components/AppShell";
 import { Badge, Button, Card, cx, Empty, ErrorBox, Field, Modal, Spinner, StatusBadge, Tabs, useConfirm, useToast } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -172,6 +173,7 @@ function ReturnEditor({ ret, onClose, onDone, users }: { ret: Any; onClose: () =
 export default function DocumentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
+  const me = useMe();
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
   const { data, error, mutate } = useApi<{ doc: Any; perms: Record<string, boolean>; actions: string[]; approval: { waitingFor: string | null; canConfirm: boolean; canReturn: boolean } }>(`/api/documents/${id}`);
@@ -218,10 +220,14 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
     }
   };
   const del = async () => {
-    const reason = await confirm("Xóa hồ sơ", <>Hồ sơ <b>{doc.code}</b> sẽ bị ẩn khỏi hệ thống (xóa mềm, lịch sử vẫn lưu trong nhật ký). Tiếp tục?</>, { danger: true, input: "Lý do xóa" });
+    // Quản trị viên xóa hẳn, không cần lý do; người khác xóa mềm, phải nhập lý do
+    const admin = me.role === "ADMIN";
+    const reason = admin
+      ? await confirm("Xóa hồ sơ", <>Hồ sơ <b>{doc.code}</b> sẽ bị xóa hẳn khỏi hệ thống, kèm mọi phiếu, lịch sử và file đính kèm. Không khôi phục được. Tiếp tục?</>, { danger: true })
+      : await confirm("Xóa hồ sơ", <>Hồ sơ <b>{doc.code}</b> sẽ bị ẩn khỏi hệ thống (xóa mềm, lịch sử vẫn lưu trong nhật ký). Tiếp tục?</>, { danger: true, input: "Lý do xóa" });
     if (!reason) return;
     try {
-      await api(`/api/documents/${id}`, { method: "DELETE", json: { reason } });
+      await api(`/api/documents/${id}`, { method: "DELETE", json: admin ? undefined : { reason } });
       toast("success", "Đã xóa hồ sơ");
       router.push("/documents");
     } catch (e) {
