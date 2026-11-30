@@ -6,7 +6,7 @@ import { api, useApi, useLookups } from "@/lib/client";
 import { toInputDate } from "@/lib/dates";
 import { SigningSheet, type SheetContent } from "./SigningSheet";
 import { useMe } from "./AppShell";
-import { Button, Card, ErrorBox, Field, Select, Spinner, useToast } from "./ui";
+import { Button, Card, ErrorBox, Field, Modal, Select, Spinner, useToast } from "./ui";
 
 type DocLite = { id: string; code: string; title: string; submissionCount: number; status: { name: string; category: string } };
 type Opt = { value: string; label: string; name: string };
@@ -66,6 +66,9 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   const [reason, setReason] = useState(initialReason ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Đã nhập/sửa nội dung mà chưa lưu -> rời trang thì hỏi Lưu / Không lưu / Ở lại
+  const [dirty, setDirty] = useState(false);
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
 
   const { data: docs } = useApi<{ rows: DocLite[] }>(!editing ? "/api/documents?flag=open&pageSize=1000&sort=createdAt&dir=desc" : null);
   const openDocs = (docs?.rows ?? []).filter((d) => OPEN_CATS.includes(d.status.category));
@@ -107,6 +110,26 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
     if (editing || !deptId) return; // phiếu đang sửa giữ nguyên nội dung đã lưu
     setC((x) => ({ ...x, relatedPersonName: prepIsRelated ? "" : relatedOpts[0]?.fullName ?? "", noRelatedSign: prepIsRelated, managerName: managerOpts[0]?.fullName ?? "" }));
   }, [autoKey, editing]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    // Bấm vào liên kết trong app (menu, thông báo...) -> chặn lại để hỏi trước
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download") || a.origin !== location.origin) return;
+      const to = a.pathname + a.search + a.hash;
+      if (to === location.pathname + location.search + location.hash) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLeaveTo(to);
+    };
+    // Tải lại / đóng tab -> trình duyệt tự hỏi
+    const onUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("beforeunload", onUnload);
+    return () => { document.removeEventListener("click", onClick, true); window.removeEventListener("beforeunload", onUnload); };
+  }, [dirty]);
 
   if (!lk) return <Spinner />;
   const typeOpts: Opt[] = lk.types.map((t) => ({ value: t.id, label: t.name, name: t.name }));
@@ -150,14 +173,16 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   };
   const today = toInputDate(new Date());
 
-  const save = async () => {
+  /** dest: trang cần chuyển tới sau khi lưu (khi lưu từ hộp nhắc rời trang) */
+  const save = async (dest?: string) => {
     setBusy(true);
     setErr(null);
     try {
       if (editing) {
         await api(`/api/signing-forms/${id}`, { method: "PATCH", json: { content: c, reason: resubmitNo > 0 ? reason : null } });
         toast("success", "Đã lưu phiếu");
-        router.push(`/forms/${id}`);
+        setDirty(false);
+        router.push(dest ?? `/forms/${id}`);
       } else {
         if (mode === "new" && forOther && !preparerId) throw new Error("Chọn người được tạo hộ");
         const body = mode === "existing"
@@ -166,7 +191,8 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
         if (mode === "existing" && !documentId) throw new Error("Chọn hồ sơ cần trình ký");
         const r = await api<{ id: string; code: string }>("/api/signing-forms", { method: "POST", json: body });
         toast("success", `Đã tạo phiếu ${r.code}. Kiểm tra lại bản xem trước rồi bấm In.`);
-        router.push(`/forms/${r.id}`);
+        setDirty(false);
+        router.push(dest ?? `/forms/${r.id}`);
       }
       router.refresh();
     } catch (e) {
@@ -183,7 +209,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
 
   return (
     <div className="grid gap-4 2xl:grid-cols-2">
-      <div className="space-y-4">
+      <div className="space-y-4" onChange={() => setDirty(true)}>
         {!editing && (
           <Card title="1. Hồ sơ trình ký">
             <div className="mb-3 flex flex-wrap gap-4 text-sm">
@@ -266,8 +292,23 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
         <ErrorBox error={err} />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={() => router.back()}>Hủy</Button>
-          <Button loading={busy} icon={<Save className="h-4 w-4" />} onClick={save}>{editing ? "Lưu phiếu" : "Lưu & xem trước để in"}</Button>
+          <Button loading={busy} icon={<Save className="h-4 w-4" />} onClick={() => save()}>{editing ? "Lưu phiếu" : "Lưu & xem trước để in"}</Button>
         </div>
+        <Modal
+          open={!!leaveTo}
+          size="sm"
+          title="Phiếu trình ký chưa được lưu"
+          onClose={() => setLeaveTo(null)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setLeaveTo(null)}>Ở lại</Button>
+              <Button variant="danger" onClick={() => { const to = leaveTo!; setDirty(false); setLeaveTo(null); router.push(to); }}>Hủy, không lưu</Button>
+              <Button icon={<Save className="h-4 w-4" />} onClick={() => { const to = leaveTo!; setLeaveTo(null); save(to); }}>Lưu</Button>
+            </>
+          }
+        >
+          <div className="text-sm text-slate-700">Bạn đang {editing ? "sửa" : "tạo"} phiếu trình ký. Muốn lưu lại trước khi chuyển trang, hay hủy các nội dung đã nhập?</div>
+        </Modal>
       </div>
 
       <Card title="Xem trước bản in" subtitle="Khổ A5 ngang · Times New Roman 10pt · đúng bố cục mẫu công ty" bodyClass="scroll-thin overflow-x-auto bg-slate-100">
