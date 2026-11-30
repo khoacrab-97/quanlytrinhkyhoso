@@ -214,13 +214,17 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
         open={resubmitOpen}
         onClose={() => setResubmitOpen(false)}
         title="Trình ký lại"
-        footer={<><Button variant="secondary" onClick={() => setResubmitOpen(false)}>Hủy</Button><Button variant="warning" loading={busy} disabled={reason.trim().length < 5} onClick={resubmit}>Tạo phiếu trình lại</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setResubmitOpen(false)}>Hủy</Button><Button variant="warning" loading={busy} disabled={state.nextResubmitNo > 1 && reason.trim().length < 5} onClick={resubmit}>Tạo phiếu trình lại</Button></>}
       >
         <div className="space-y-3">
           <Field label="Trình ký lại - lần" hint="Hệ thống tự tính theo số lần hồ sơ đã trình">
             <div className="input bg-slate-50 font-semibold">Lần {state.nextResubmitNo}</div>
           </Field>
-          <Field label="Lý do trình ký lại" required hint="Tối thiểu 5 ký tự. Nội dung được in lên phiếu và lưu để thống kê.">
+          <Field
+            label="Lý do trình ký lại"
+            required={state.nextResubmitNo > 1}
+            hint={state.nextResubmitNo > 1 ? "Tối thiểu 5 ký tự. Nội dung được in lên phiếu và lưu để thống kê." : "Trình lại lần 1 không bắt buộc lý do."}
+          >
             <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
           </Field>
           <p className="text-xs text-slate-500">Hệ thống tạo phiếu mới sao chép nội dung phiếu hiện tại (ngày trình = hôm nay). Bạn có thể sửa trước khi in.</p>

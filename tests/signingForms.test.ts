@@ -1,4 +1,4 @@
-// Kiểm thử quy tắc phiếu trình ký: in -> khóa, in lại trong 60 phút, quá hạn phải trình ký lại có lý do.
+// Kiểm thử quy tắc phiếu trình ký: in -> khóa, in lại trong 60 phút, quá hạn phải trình ký lại (lý do bắt buộc từ lần 2).
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -85,12 +85,11 @@ describe("Phiếu trình ký", () => {
     await assert.rejects(() => confirmPrint(me, formId), /không được in lại/);
   });
 
-  test("trình ký lại bắt buộc lý do, số lần tự tăng = 1", async () => {
-    await assert.rejects(() => resubmitForm(me, formId, { reason: "abc" }), /bắt buộc nhập lý do/);
-    const f2 = await resubmitForm(me, formId, { reason: "Chủ đầu tư yêu cầu bổ sung chữ ký" });
+  test("trình ký lại lần 1 không cần lý do, số lần tự tăng = 1", async () => {
+    const f2 = await resubmitForm(me, formId, { reason: "" });
     assert.equal(f2.resubmitNo, 1);
     assert.equal(f2.status, "DRAFT");
-    assert.equal(f2.resubmitReason, "Chủ đầu tư yêu cầu bổ sung chữ ký");
+    assert.equal(f2.resubmitReason, null);
     // phiếu cũ không còn là phiếu mới nhất
     await assert.rejects(() => resubmitForm(me, formId, { reason: "Lý do khác nữa" }), /phiếu mới nhất/);
 
@@ -111,6 +110,8 @@ describe("Phiếu trình ký", () => {
     await assert.rejects(() => resubmitForm(me, latest.id, { reason: "Sai số liệu bảng tổng hợp" }), /không được rút về/);
     const cat = await prisma.errorCategory.findFirstOrThrow({ where: { code: "ND" } });
     await performAction(docId, { action: "return", requirement: "Sai số liệu bảng tổng hợp", errors: [{ categoryId: cat.id, customReason: "Sai số liệu bảng tổng hợp" }] }, me);
+    // Trình lại lần 2: bắt buộc lý do
+    await assert.rejects(() => resubmitForm(me, latest.id, { reason: "abc" }), /bắt buộc nhập lý do/);
     const f = await resubmitForm(me, latest.id, { reason: "Sai số liệu bảng tổng hợp" });
     assert.equal(f.resubmitNo, 2);
     assert.equal(f.resubmitReason, "Sai số liệu bảng tổng hợp");
