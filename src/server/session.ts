@@ -14,6 +14,8 @@ export type CurrentUser = {
   dataScope: "ALL" | "DEPARTMENT" | "PROJECT" | "OWN";
   departmentId: string | null;
   departmentName: string | null;
+  /** Khối (Phụ trách liên quan theo dõi hồ sơ của khối mình) */
+  divisionId: string | null;
   position: string | null;
   projectIds: string[];
   /** Thành viên Ban kiểm soát (phòng ban mã BKS): xem và xác nhận hồ sơ của mọi phòng ban */
@@ -43,6 +45,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     dataScope: u.dataScope,
     departmentId: u.departmentId,
     departmentName: u.department?.name ?? null,
+    divisionId: u.divisionId,
     position: u.position,
     projectIds: u.projects.map((p) => p.projectId),
     isBks: u.department?.code === BKS_DEPARTMENT_CODE,

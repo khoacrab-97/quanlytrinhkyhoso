@@ -246,6 +246,18 @@ export async function performAction(documentId: string, input: ActionInput, acto
             handlerName: STAGES[0].label, statusId: newStatus.id, at,
             content: [summary, input.note].filter(Boolean).join(". "), meta: { stage: STATUS.STAGE_CHECK, round },
           });
+          // Người lập là Phụ trách liên quan: không cần ký ô Phụ trách liên quan, chuyển thẳng Quản lý phòng ban
+          const preparer = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { isRelatedPerson: true } });
+          if (preparer?.isRelatedPerson) {
+            newStatus = await statusByCode(tx, STATUS.STAGE_MANAGER);
+            await addActivity(tx, {
+              documentId: doc.id, type: "FORWARD", actorId: actor.id, departmentId: doc.departmentId,
+              handlerName: STAGES[1].done, statusId: newStatus.id, at,
+              content: `${STAGES[1].done} (người lập là Phụ trách liên quan)`, meta: { stage: STATUS.STAGE_MANAGER, round },
+            });
+            summary += ` → ${STAGES[1].label} (người lập là Phụ trách liên quan)`;
+            docUpdate.currentHolderNote = STAGES[1].label;
+          }
           break;
         }
 

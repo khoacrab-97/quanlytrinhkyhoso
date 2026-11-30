@@ -12,6 +12,8 @@ export type SheetContent = {
   preparerName: string;
   relatedPersonName: string;
   managerName: string;
+  /** Người lập là Phụ trách liên quan: ô Phụ trách liên quan để trống */
+  noRelatedSign?: boolean;
 };
 
 const DOTS = "……………………";
@@ -88,7 +90,7 @@ export function SigningSheet({ c, resubmitNo, reason, code, locked, footer }: { 
             </tr>
             <tr>
               <Cell h={32} center bold valign="bottom">{c.preparerName || DOTS}</Cell>
-              <Cell center bold valign="bottom">{c.relatedPersonName || DOTS}</Cell>
+              <Cell center bold valign="bottom">{c.noRelatedSign ? "" : c.relatedPersonName || DOTS}</Cell>
               <Cell center bold valign="bottom">{c.managerName || DOTS}</Cell>
               <Cell center />
             </tr>

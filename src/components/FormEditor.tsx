@@ -100,10 +100,12 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   const prepDivision = lk?.users.find((u) => u.id === prepId)?.divisionId ?? null;
   const relatedOpts = (lk?.users ?? []).filter((u) => u.isRelatedPerson && u.id !== prepId && u.departmentId === deptId && (!prepDivision || u.divisionId === prepDivision));
   const managerOpts = (lk?.users ?? []).filter((u) => u.isDeptManager && u.departmentId === deptId);
-  const autoKey = `${deptId}|${prepId}|${relatedOpts.length}|${managerOpts.length}`;
+  // Người lập là Phụ trách liên quan: ô Phụ trách liên quan khóa, không cần ký (chỉ ký ô Người lập)
+  const prepIsRelated = !!lk?.users.find((u) => u.id === prepId)?.isRelatedPerson;
+  const autoKey = `${deptId}|${prepId}|${relatedOpts.length}|${managerOpts.length}|${prepIsRelated}`;
   useEffect(() => {
     if (editing || !deptId) return; // phiếu đang sửa giữ nguyên nội dung đã lưu
-    setC((x) => ({ ...x, relatedPersonName: relatedOpts[0]?.fullName ?? "", managerName: managerOpts[0]?.fullName ?? "" }));
+    setC((x) => ({ ...x, relatedPersonName: prepIsRelated ? "" : relatedOpts[0]?.fullName ?? "", noRelatedSign: prepIsRelated, managerName: managerOpts[0]?.fullName ?? "" }));
   }, [autoKey, editing]);
 
   if (!lk) return <Spinner />;
@@ -250,7 +252,11 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
             )}
             <Field label="Nội dung khác" className="md:col-span-2"><textarea className="input" rows={2} value={c.otherContent} onChange={(e) => set("otherContent", e.target.value)} /></Field>
             <Field label="Người lập"><input className="input" value={c.preparerName} onChange={(e) => set("preparerName", e.target.value)} /></Field>
-            <Field label="Phụ trách liên quan" hint={!editing && deptId ? (relatedOpts.length ? "Theo phòng ban, khối của người lập" : "Phòng ban / khối chưa có Phụ trách liên quan") : undefined}>{nameField("relatedPersonName", relatedOpts)}</Field>
+            {(() => {
+              // Người lập là Phụ trách liên quan: ô khóa, để trống
+              const locked = (prepIsRelated && !editing) || !!c.noRelatedSign;
+              return <Field label="Phụ trách liên quan" hint={!locked && !editing && deptId ? (relatedOpts.length ? "Theo phòng ban, khối của người lập" : "Phòng ban / khối chưa có Phụ trách liên quan") : undefined}>{locked ? <input className="input" value="" disabled /> : nameField("relatedPersonName", relatedOpts)}</Field>;
+            })()}
             <Field label="Quản lý phòng ban" hint={!editing && deptId && !managerOpts.length ? "Phòng ban chưa có Quản lý phòng ban" : undefined}>{nameField("managerName", managerOpts)}</Field>
           </div>
         </Card>

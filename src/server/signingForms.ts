@@ -31,6 +31,8 @@ export const contentSchema = z.object({
   preparerName: txt(100),
   relatedPersonName: txt(100),
   managerName: txt(100),
+  /** Người lập là Phụ trách liên quan: ô Phụ trách liên quan để trống, không cần ký */
+  noRelatedSign: z.boolean().optional(),
 });
 export type FormContent = z.infer<typeof contentSchema>;
 

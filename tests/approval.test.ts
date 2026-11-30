@@ -6,6 +6,8 @@ import { prisma } from "../src/lib/prisma";
 import { createDocument, updateDocument } from "../src/server/documents";
 import { performAction, type Actor } from "../src/server/workflow";
 import { loadApprover, pendingForWhere } from "../src/server/approval";
+import { documentScopeWhere } from "../src/server/scope";
+import type { CurrentUser } from "../src/server/session";
 
 const TAG = `T${Date.now().toString(36)}`;
 const ids = { dept: "", bksDept: "", createdBksDept: false, users: [] as string[], doc: "" };
@@ -42,6 +44,7 @@ before(async () => {
 });
 
 after(async () => {
+  await prisma.document.deleteMany({ where: { project: { code: `${TAG}-CT` } } });
   await prisma.document.delete({ where: { id: ids.doc } }).catch(() => {});
   await prisma.project.deleteMany({ where: { code: `${TAG}-CT` } });
   await prisma.auditLog.deleteMany({ where: { userId: { in: ids.users } } });
@@ -54,6 +57,12 @@ after(async () => {
 });
 
 const status = async () => (await prisma.document.findUniqueOrThrow({ where: { id: ids.doc }, include: { status: true } })).status.code;
+// Hồ sơ có nằm trong phạm vi theo dõi của người này không
+const sees = async (who: string, approvalRole: CurrentUser["approvalRole"]) => {
+  const x = await prisma.user.findUniqueOrThrow({ where: { id: u[who].id } });
+  const cu: CurrentUser = { id: x.id, username: x.username, fullName: x.fullName, role: "STAFF", dataScope: "DEPARTMENT", departmentId: x.departmentId, departmentName: null, divisionId: x.divisionId, position: null, projectIds: [], preferences: {}, isBks: approvalRole === "BKS", approvalRole, catalogGrants: [] };
+  return (await prisma.document.count({ where: { AND: [{ id: ids.doc }, documentScopeWhere(cu)] } })) === 1;
+};
 const pings = (who: string) => prisma.notification.count({ where: { userId: u[who].id, type: "PENDING_APPROVAL", documentId: ids.doc } });
 const advance = (who: string, stage: string) => performAction(ids.doc, { action: "advance", stage: stage as never }, u[who]);
 const pendingIds = async (who: string) =>
@@ -70,6 +79,10 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     assert.equal(await pings("ptlq1"), 1, "PTLQ đúng khối được nhắc");
     assert.equal(await pings("ptlq2"), 0, "PTLQ khối khác không bị nhắc");
     assert.equal(await pings("qlpb"), 0);
+    assert.equal(await sees("ptlq1", "RELATED"), true, "PTLQ đúng khối theo dõi được");
+    assert.equal(await sees("ptlq2", "RELATED"), false, "PTLQ khối khác không thấy");
+    assert.equal(await sees("qlpb", "DEPT_MANAGER"), true);
+    assert.equal(await sees("bks", "BKS"), false, "BKS chưa thấy khi Quản lý phòng ban chưa phê duyệt");
   });
 
   test("Không được xác nhận vượt giai đoạn", async () => {
@@ -100,6 +113,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     assert.equal(await status(), "STAGE_BKS");
     assert.deepEqual(await pendingIds("bks"), [ids.doc], "BKS thấy hồ sơ của phòng khác");
     assert.equal(await pings("bks"), 1, "Ban kiểm soát được nhắc");
+    assert.equal(await sees("bks", "BKS"), true, "BKS thấy khi đã được phê duyệt");
   });
 
   test("Đang ở Ban kiểm soát: người lập không rút về trình lại được", async () => {
@@ -118,6 +132,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
 
   test("In ký lại -> đi lại đủ các cấp; BKS kiểm duyệt rồi BKS xác nhận TGĐ đã ký", async () => {
     await performAction(ids.doc, { action: "submit" }, u.lap);
+    assert.equal(await sees("bks", "BKS"), true, "BKS vẫn theo dõi hồ sơ đang trình ký lại sau khi trả về");
     await advance("ptlq1", "STAGE_MANAGER");
     await advance("qlpb", "STAGE_BKS");
     await advance("bks", "STAGE_CEO");
@@ -130,5 +145,20 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     assert.equal(d.status.code, "CEO_SIGNED");
     assert.ok(d.approvedAt);
     assert.equal(d.returnCount, 1);
+  });
+
+  test("Người lập là Phụ trách liên quan: bỏ qua bước PTLQ, chuyển thẳng Quản lý phòng ban", async () => {
+    const type = await prisma.documentType.findFirstOrThrow();
+    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const doc = await createDocument(
+      { docNumber: null, title: "Hồ sơ PTLQ tự lập", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.ptlq1.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
+      u.ptlq1,
+      { isSample: true },
+    );
+    await performAction(doc.id, { action: "submit" }, u.ptlq1);
+    const d = await prisma.document.findUniqueOrThrow({ where: { id: doc.id }, include: { status: true } });
+    assert.equal(d.status.code, "STAGE_MANAGER");
+    assert.equal(await prisma.notification.count({ where: { userId: u.qlpb.id, documentId: doc.id, type: "PENDING_APPROVAL" } }), 1, "Quản lý phòng ban được nhắc");
+    await prisma.document.delete({ where: { id: doc.id } });
   });
 });
