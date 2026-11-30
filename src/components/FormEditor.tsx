@@ -50,7 +50,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   const [nd, setNd] = useState({ typeId: "", projectId: "", departmentId: "", contractorId: "", docNumber: "" });
   // Cách nhập ở bước 1: chọn danh sách / nhập tay có gợi ý (text = nội dung đang gõ)
   const [typed, setTyped] = useState(false);
-  const [txt, setTxt] = useState({ type: "", project: "", partner: "" });
+  const [txt, setTxt] = useState({ project: "", partner: "" });
   // Người lập: tạo cho cá nhân / tạo giúp hộ người cùng phòng
   const [forOther, setForOther] = useState(false);
   const [preparerId, setPreparerId] = useState("");
@@ -209,13 +209,13 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
                   )}
                 </div>
                 <div className="mb-3 flex flex-wrap gap-4 text-sm">
-                  <span className="font-semibold text-slate-600">Cách nhập:</span>
+                  <span className="font-semibold text-slate-600">Cách nhập Dự án, Chủ đầu tư/NCC/Thầu phụ:</span>
                   <label className="flex items-center gap-2"><input type="radio" checked={!typed} onChange={() => setTyped(false)} /> Chọn từ danh sách</label>
                   <label className="flex items-center gap-2"><input type="radio" checked={typed} onChange={() => setTyped(true)} /> Nhập tay (gợi ý theo danh mục)</label>
                 </div>
                 <div className="grid gap-3 md:grid-cols-2">
-                  <Field label="Loại hồ sơ" required hint={typed ? "Phải có trong danh mục để lưu hồ sơ" : undefined}>
-                    <CatalogPick typed={typed} id={nd.typeId} text={txt.type} options={typeOpts} placeholder="— Chọn —" onPick={(v, t) => { setNew("typeId", v); setTxt((x) => ({ ...x, type: t })); }} />
+                  <Field label="Loại hồ sơ" required>
+                    <Select value={nd.typeId} onChange={(e) => setNew("typeId", e.target.value)} placeholder="— Chọn —" options={typeOpts} />
                   </Field>
                   <Field label="Dự án / Công trình" required hint={typed ? "Phải có trong danh mục để lưu hồ sơ" : undefined}>
                     <CatalogPick typed={typed} id={nd.projectId} text={txt.project} options={projectOpts} placeholder="— Chọn —" onPick={(v, t) => { setNew("projectId", v); setTxt((x) => ({ ...x, project: t })); if (!v) set("projectName", t); }} />
