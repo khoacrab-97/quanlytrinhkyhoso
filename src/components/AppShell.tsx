@@ -81,9 +81,19 @@ function Notifications() {
   const [open, setOpen] = useState(false);
   const { data, mutate } = useApi<{ items: { id: string; title: string; message: string; link: string | null; read: boolean; createdAt: string; type: string }[]; unread: number }>(
     "/api/notifications?take=15",
-    { refreshInterval: 60_000 },
+    // Kiểm tra thông báo mới mỗi 15 giây và khi quay lại tab, không cần F5
+    { refreshInterval: 15_000, revalidateOnFocus: true },
   );
   const ref = useRef<HTMLDivElement>(null);
+  // Thông báo chưa đọc mới đến (so với lần tải trước) -> hiện ngay ở góc màn hình
+  const toast = useToast();
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const fresh = seen.current ? data.items.filter((n) => !n.read && !seen.current!.has(n.id)) : [];
+    seen.current = new Set(data.items.map((n) => n.id));
+    for (const n of fresh.slice(0, 3).reverse()) toast("info", `${n.title}: ${n.message}`);
+  }, [data, toast]);
   useEffect(() => {
     const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
     document.addEventListener("mousedown", h);
