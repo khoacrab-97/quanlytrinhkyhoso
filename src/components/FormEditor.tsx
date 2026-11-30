@@ -208,18 +208,21 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
                     </Field>
                   )}
                 </div>
-                <div className="mb-3 flex flex-wrap gap-4 text-sm">
-                  <span className="font-semibold text-slate-600">Cách nhập Dự án, Chủ đầu tư/NCC/Thầu phụ:</span>
-                  <label className="flex items-center gap-2"><input type="radio" checked={!typed} onChange={() => setTyped(false)} /> Chọn từ danh sách</label>
-                  <label className="flex items-center gap-2"><input type="radio" checked={typed} onChange={() => setTyped(true)} /> Nhập tay (gợi ý theo danh mục)</label>
-                </div>
                 <div className="grid gap-3 md:grid-cols-2">
                   <Field label="Loại hồ sơ" required>
                     <Select value={nd.typeId} onChange={(e) => setNew("typeId", e.target.value)} placeholder="— Chọn —" options={typeOpts} />
                   </Field>
-                  <Field label="Dự án / Công trình" required hint={typed ? "Phải có trong danh mục để lưu hồ sơ" : undefined}>
+                  <div>
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 text-xs font-semibold text-slate-600">
+                      <span>Dự án / Công trình<span className="text-red-500"> *</span></span>
+                      <span className="flex gap-3 font-normal" title="Áp dụng cho Dự án và Chủ đầu tư / NCC / Thầu phụ">
+                        <label className="flex items-center gap-1"><input type="radio" checked={!typed} onChange={() => setTyped(false)} /> Theo danh sách</label>
+                        <label className="flex items-center gap-1"><input type="radio" checked={typed} onChange={() => setTyped(true)} /> Nhập tay</label>
+                      </span>
+                    </div>
                     <CatalogPick typed={typed} id={nd.projectId} text={txt.project} options={projectOpts} placeholder="— Chọn —" onPick={(v, t) => { setNew("projectId", v); setTxt((x) => ({ ...x, project: t })); if (!v) set("projectName", t); }} />
-                  </Field>
+                    {typed && <span className="mt-1 block text-xs text-slate-400">Phải có trong danh mục để lưu hồ sơ</span>}
+                  </div>
                   <Field label="Phòng ban trình ký" required hint={canPickDept ? undefined : "Theo phòng ban của người lập"}><Select disabled={!canPickDept} value={nd.departmentId} onChange={(e) => setNew("departmentId", e.target.value)} placeholder="— Chọn —" options={lk.departments.map((d) => ({ value: d.id, label: d.name }))} /></Field>
                   <Field label="Chủ đầu tư / NCC / Thầu phụ" hint={project ? (project.partnerIds.length || project.investorId ? "Đối tác của dự án" : "Dự án chưa gắn đối tác (Danh mục > Công trình / dự án)") : "Chọn dự án trước"}>
                     <CatalogPick typed={typed} id={nd.contractorId} text={txt.partner} options={partnerOpts} placeholder="— Không chọn —" onPick={(v, t) => { setNew("contractorId", v); setTxt((x) => ({ ...x, partner: t })); if (!v) set("partnerName", t); }} />
