@@ -135,7 +135,6 @@ function DocumentsInner() {
   const columns = useMemo(() => [
     { id: "code", header: "Mã hồ sơ", size: 158, meta: { sortKey: "code", label: "Mã hồ sơ" }, enableHiding: false,
       cell: ({ row }: { row: { original: Row } }) => <Link href={`/documents/${row.original.id}`} className="font-semibold text-brand-600 hover:underline">{row.original.code}</Link> },
-    { id: "docNumber", header: "Số hồ sơ", size: 160, meta: { sortKey: "docNumber", label: "Số hồ sơ" }, accessorFn: (r: Row) => r.docNumber ?? "" },
     { id: "title", header: "Tên hồ sơ", size: 320, meta: { sortKey: "title", label: "Tên hồ sơ" },
       cell: ({ row }: { row: { original: Row } }) => (
         <span title={row.original.title}>
