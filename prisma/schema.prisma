@@ -402,6 +402,8 @@ model Document {
   projectText  String?
   contractorId String?
   contractor   Contractor?  @relation(fields: [contractorId], references: [id])
+  /// Tên CĐT / NCC / thầu phụ nhập tay (ngoài danh mục) - hiển thị ở hồ sơ, không thêm vào Danh mục
+  contractorText String?
   departmentId String
   department   Department   @relation("DocDepartment", fields: [departmentId], references: [id])
   preparerId   String

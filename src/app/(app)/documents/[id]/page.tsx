@@ -508,7 +508,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
             <Info label="Loại hồ sơ">{doc.type.name}</Info>
             <Info label="Mức ưu tiên">{PRIORITY_LABELS[doc.priority]}</Info>
             <div className="col-span-2"><Info label="Công trình">{projectLabel(doc)}{!doc.project && <span className="text-slate-400"> (nhập tay, ngoài danh mục)</span>}</Info></div>
-            <div className="col-span-2"><Info label="CĐT / NCC / thầu phụ">{doc.contractor?.name ?? doc.project?.investor}</Info></div>
+            <div className="col-span-2"><Info label="CĐT / NCC / thầu phụ">{doc.contractor?.name ?? (doc.contractorText ? <>{doc.contractorText}<span className="text-slate-400"> (nhập tay, ngoài danh mục)</span></> : doc.project?.investor)}</Info></div>
             <Info label="Phòng ban trình ký">{doc.department.name}</Info>
             <Info label="Người lập">{doc.preparer.fullName}</Info>
             <Info label="Người nộp">{doc.submitter?.fullName}</Info>

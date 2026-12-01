@@ -7,7 +7,7 @@ import { ErrorBox, PageHeader, Spinner } from "@/components/ui";
 
 type D = {
   doc: {
-    code: string; docNumber: string | null; title: string; typeId: string; projectId: string | null; projectText: string | null; contractorId: string | null; departmentId: string; preparerId: string;
+    code: string; docNumber: string | null; title: string; typeId: string; projectId: string | null; projectText: string | null; contractorId: string | null; contractorText: string | null; departmentId: string; preparerId: string;
     submitterId: string | null; recipientId: string | null; preparedDate: string; priority: number; notes: string | null; customFields: Record<string, unknown> | null;
   };
   perms: { edit: boolean };
@@ -26,7 +26,7 @@ export default function EditDocumentPage({ params }: { params: Promise<{ id: str
       <DocumentForm
         id={id}
         initial={{
-          docNumber: d.docNumber ?? "", title: d.title, typeId: d.typeId, projectId: d.projectId ?? "", projectText: d.projectText ?? "", contractorId: d.contractorId ?? "", departmentId: d.departmentId,
+          docNumber: d.docNumber ?? "", title: d.title, typeId: d.typeId, projectId: d.projectId ?? "", projectText: d.projectText ?? "", contractorId: d.contractorId ?? "", contractorText: d.contractorText ?? "", departmentId: d.departmentId,
           preparerId: d.preparerId, submitterId: d.submitterId ?? "", recipientId: d.recipientId ?? "", preparedDate: toInputDate(d.preparedDate),
           priority: d.priority, notes: d.notes ?? "", customFields: d.customFields ?? {},
         }}

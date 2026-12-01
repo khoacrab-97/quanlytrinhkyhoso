@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "../src/lib/prisma";
-import { confirmPrint, contentSchema, createForm, deleteForm, formatFormCode, resubmitForm, updateForm, formState } from "../src/server/signingForms";
+import { confirmPrint, contentSchema, createForm, deleteForm, formatFormCode, resubmitForm, updateForm, updateOtherContent, formState } from "../src/server/signingForms";
 import { performAction } from "../src/server/workflow";
 import { deleteDocument, purgeDeletedDocument, restoreDocument } from "../src/server/documents";
 import { uploadDir } from "../src/server/storage";
@@ -55,6 +55,7 @@ describe("Phiếu trình ký", () => {
     assert.match(f.code, /-\d{4}-\d{2}-\d{4}$/);
     assert.equal(f.code, f.document.code, "mã phiếu lần đầu = mã hồ sơ");
     await updateForm(me, formId, { content: { ...content, otherContent: "Bổ sung bản gốc" } });
+    await assert.rejects(() => updateOtherContent(me, formId, "x"), /Phiếu chưa in/);
   });
 
   test("không được trình ký lại khi chưa in", async () => {
@@ -69,6 +70,11 @@ describe("Phiếu trình ký", () => {
     assert.ok(f.printedAt);
     assert.equal(f.document.submissionCount, 1);
     await assert.rejects(() => updateForm(me, formId, { content }), /không được sửa/);
+    // Phiếu đã in: chỉ cập nhật được ô Nội dung khác, các ô khác giữ nguyên
+    await updateOtherContent(me, formId, "Quản lý yêu cầu bổ sung biên bản");
+    const after = (await load(formId)).content as typeof content;
+    assert.equal(after.otherContent, "Quản lý yêu cầu bổ sung biên bản");
+    assert.equal(after.docTitle, content.docTitle);
   });
 
   test("in lại trong thời hạn được ghi nhận", async () => {
@@ -182,10 +188,11 @@ describe("Phiếu trình ký", () => {
     const name = "Các công trình của CĐT test nhập tay";
     assert.equal(contentSchema.safeParse({ ...content, projectName: "  " }).success, false, "ô Dự án / Công trình trên phiếu bắt buộc nhập");
     await assert.rejects(() => createForm({ documentId: null, newDocument: { ...newDoc!, projectId: null }, content: { ...content, projectName: "" }, reason: null }, me), /Chọn công trình/);
-    const f = await createForm({ documentId: null, newDocument: { ...newDoc!, projectId: null }, content: { ...content, projectName: name }, reason: null }, me);
+    const f = await createForm({ documentId: null, newDocument: { ...newDoc!, projectId: null, contractorId: null }, content: { ...content, projectName: name, partnerName: "CĐT test nhập tay" }, reason: null }, me);
     const d = await prisma.document.findUniqueOrThrow({ where: { id: f.documentId } });
     assert.equal(d.projectId, null);
     assert.equal(d.projectText, name);
+    assert.equal(d.contractorText, "CĐT test nhập tay", "hồ sơ giữ tên CĐT / NCC nhập tay");
     assert.equal(await prisma.project.count({ where: { name } }), 0, "không thêm công trình vào Danh mục");
     await assert.rejects(() => prisma.document.update({ where: { id: f.documentId }, data: { projectText: " " } }), /Document_project_required/, "CSDL không cho hồ sơ thiếu công trình");
     await prisma.document.delete({ where: { id: f.documentId } });

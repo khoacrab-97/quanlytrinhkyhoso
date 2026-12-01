@@ -16,7 +16,7 @@ type Data = {
     prints: { id: string; printedAt: string; isReprint: boolean; printedBy: { fullName: string } }[];
     document: { id: string; code: string; title: string; submissionCount: number; returnCount: number; status: { name: string; color: string } };
   };
-  state: { reprintMinutes: number; reprintUntil: string | null; canEdit: boolean; canPrint: boolean; canReprint: boolean; canResubmit: boolean; nextResubmitNo: number; bksReturned: boolean; atBks: boolean };
+  state: { reprintMinutes: number; reprintUntil: string | null; canEdit: boolean; canEditOther: boolean; canPrint: boolean; canReprint: boolean; canResubmit: boolean; nextResubmitNo: number; bksReturned: boolean; atBks: boolean };
   versions: { id: string; code: string; resubmitNo: number; status: string; printedAt: string | null; printCount: number }[];
 };
 
@@ -41,6 +41,8 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
   const [askPrinted, setAskPrinted] = useState(false);
   const [resubmitOpen, setResubmitOpen] = useState(false);
   const [reason, setReason] = useState("");
+  // Sửa ô Nội dung khác của phiếu đã in (null = đóng hộp)
+  const [other, setOther] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const left = useCountdown(data?.state.reprintUntil ?? null);
 
@@ -85,6 +87,20 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
       setResubmitOpen(false);
       setReason("");
       router.push(`/forms/${r.id}`);
+    } catch (e) {
+      toast("error", (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveOther = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/signing-forms/${id}/other-content`, { method: "PATCH", json: { otherContent: other ?? "" } });
+      toast("success", "Đã cập nhật Nội dung khác");
+      setOther(null);
+      mutate();
     } catch (e) {
       toast("error", (e as Error).message);
     } finally {
@@ -138,6 +154,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
               {state.canEdit && <Link href={`/forms/${id}/edit`}><Button variant="secondary" icon={<Pencil className="h-4 w-4" />}>Sửa</Button></Link>}
               {state.canEdit && <Button variant="ghost" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={removeDraft}>Xóa nháp</Button>}
               {state.canPrint && <Button icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In phiếu</Button>}
+              {state.canEditOther && <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => setOther(form.content.otherContent ?? "")}>Sửa Nội dung khác</Button>}
               {form.status === "PRINTED" && reprintOk && <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In lại (còn {mm})</Button>}
               {me.role === "ADMIN" && form.status === "PRINTED" && <Button variant="ghost" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={removePrinted}>Xóa phiếu</Button>}
               {state.canResubmit && <Button variant="warning" icon={<RotateCcw className="h-4 w-4" />} onClick={() => setResubmitOpen(true)}>Trình ký lại</Button>}
@@ -225,6 +242,16 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
           </Field>
           <p className="text-xs text-slate-500">Hệ thống tạo phiếu mới sao chép nội dung phiếu hiện tại (ngày trình = hôm nay). Bạn có thể sửa trước khi in.</p>
         </div>
+      </Modal>
+      <Modal
+        open={other !== null}
+        onClose={() => setOther(null)}
+        title="Sửa Nội dung khác"
+        footer={<><Button variant="secondary" onClick={() => setOther(null)}>Hủy</Button><Button loading={busy} onClick={saveOther}>Lưu</Button></>}
+      >
+        <Field label="Nội dung khác" hint="Phiếu đã in chỉ được cập nhật ô này (vd nội dung quản lý phụ trách yêu cầu bổ sung). Các ô khác giữ nguyên.">
+          <textarea className="input" rows={4} value={other ?? ""} onChange={(e) => setOther(e.target.value)} autoFocus />
+        </Field>
       </Modal>
       {dialog}
     </>

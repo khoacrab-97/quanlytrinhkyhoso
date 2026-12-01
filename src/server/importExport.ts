@@ -35,7 +35,7 @@ type ListRow = Awaited<ReturnType<typeof import("./documents").listDocuments>>["
 export function docToExportRow(d: ListRow) {
   return {
     code: d.code, docNumber: d.docNumber, title: d.title, type: d.type.name, project: projectLabel(d),
-    contractor: d.contractor?.name ?? "", department: d.department.name, preparer: d.preparer.fullName, submitter: d.submitter?.fullName ?? "",
+    contractor: d.contractor?.name ?? d.contractorText ?? "", department: d.department.name, preparer: d.preparer.fullName, submitter: d.submitter?.fullName ?? "",
     recipient: d.recipient ? [d.recipient.name, d.recipient.organization].filter(Boolean).join(" - ") : "",
     preparedDate: d.preparedDate, firstSubmittedAt: d.firstSubmittedAt, lastSubmittedAt: d.lastSubmittedAt,
     approvedAt: d.approvedAt, completedAt: d.completedAt, status: d.status.name,

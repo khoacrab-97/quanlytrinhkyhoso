@@ -78,11 +78,11 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   // Chọn hồ sơ có sẵn -> tự điền nội dung phiếu
   useEffect(() => {
     if (editing || mode !== "existing" || !documentId) return;
-    api<{ doc: { title: string; departmentId: string; preparerId: string; project: { name: string; investor: string | null } | null; projectText: string | null; contractor: { name: string } | null; department: { name: string }; preparer: { fullName: string } } }>(`/api/documents/${documentId}`)
+    api<{ doc: { title: string; departmentId: string; preparerId: string; project: { name: string; investor: string | null } | null; projectText: string | null; contractorText: string | null; contractor: { name: string } | null; department: { name: string }; preparer: { fullName: string } } }>(`/api/documents/${documentId}`)
       .then(({ doc }) => {
         setDocRef({ departmentId: doc.departmentId, preparerId: doc.preparerId });
         setC((x) => ({
-          ...x, docTitle: doc.title, projectName: doc.project?.name ?? doc.projectText ?? "", partnerName: doc.contractor?.name ?? doc.project?.investor ?? "",
+          ...x, docTitle: doc.title, projectName: doc.project?.name ?? doc.projectText ?? "", partnerName: doc.contractor?.name ?? doc.contractorText ?? doc.project?.investor ?? "",
           departmentName: doc.department.name, preparerName: doc.preparer.fullName,
         }));
       })

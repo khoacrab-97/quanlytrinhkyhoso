@@ -22,6 +22,8 @@ export const documentInputSchema = z.object({
   /** Tên dự án / công trình nhập tay khi không chọn trong danh mục (không thêm vào Danh mục) */
   projectText: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
   contractorId: optId,
+  /** Tên CĐT / NCC / thầu phụ nhập tay khi không chọn trong danh mục (không thêm vào Danh mục) */
+  contractorText: z.string().trim().max(300).optional().nullable(),
   departmentId: z.string().min(1, "Chọn bộ phận lập"),
   preparerId: z.string().min(1, "Chọn người lập"),
   submitterId: optId,
@@ -72,6 +74,7 @@ export async function createDocument(input: DocumentInput, actor: Actor, opts: {
         projectId: input.projectId,
         projectText: input.projectId ? null : input.projectText,
         contractorId: input.contractorId,
+        contractorText: input.contractorId ? null : input.contractorText || null,
         departmentId: input.departmentId,
         preparerId: input.preparerId,
         submitterId: input.submitterId,
@@ -136,6 +139,7 @@ export async function updateDocument(id: string, input: DocumentInput, actor: Ac
         projectId: input.projectId,
         projectText: input.projectId ? null : input.projectText,
         contractorId: input.contractorId,
+        contractorText: input.contractorId ? null : input.contractorText,
         departmentId: input.departmentId,
         preparerId: input.preparerId,
         submitterId: input.submitterId,
@@ -175,6 +179,7 @@ export async function copyDocument(id: string, actor: Actor, ip?: string | null)
       projectId: src.projectId,
       projectText: src.projectText,
       contractorId: src.contractorId,
+      contractorText: src.contractorText,
       departmentId: src.departmentId,
       preparerId: actor.id,
       submitterId: src.submitterId,

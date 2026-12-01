@@ -10,7 +10,9 @@ export type DocFormValue = {
   docNumber: string; title: string; typeId: string; projectId: string;
   /** Tên công trình nhập tay ngoài danh mục (hồ sơ tạo từ phiếu trình ký) - giữ nguyên khi không chọn công trình */
   projectText?: string;
-  contractorId: string; departmentId: string; preparerId: string;
+  contractorId: string;
+  /** Tên CĐT / NCC / thầu phụ nhập tay ngoài danh mục - giữ nguyên khi không chọn trong danh mục */
+  contractorText?: string; departmentId: string; preparerId: string;
   submitterId: string; recipientId: string; preparedDate: string; priority: number; notes: string; customFields: Record<string, unknown>;
 };
 
@@ -46,6 +48,7 @@ export function DocumentForm({ initial, id }: { initial?: Partial<DocFormValue>;
         ...v,
         projectId: v.projectId || null, contractorId: v.contractorId || null, submitterId: v.submitterId || null, recipientId: v.recipientId || null,
         docNumber: v.docNumber || null, notes: v.notes || null, projectText: v.projectId ? null : v.projectText || null,
+        contractorText: v.contractorId ? null : v.contractorText || null,
       };
       const r = id
         ? await api<{ id: string }>(`/api/documents/${id}`, { method: "PATCH", json: body })
@@ -77,7 +80,7 @@ export function DocumentForm({ initial, id }: { initial?: Partial<DocFormValue>;
             <Select value={v.projectId} onChange={(e) => setV((x) => ({ ...x, projectId: e.target.value, contractorId: "" }))} placeholder={!v.projectId && v.projectText ? `${v.projectText} (nhập tay, ngoài danh mục)` : "— Chọn công trình —"} options={lk.projects.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` }))} />
           </Field>
           <Field label="Chủ đầu tư / NCC / thầu phụ" hint={project?.investor ? `CĐT: ${project.investor}` : undefined}>
-            <Select value={v.contractorId} onChange={(e) => set("contractorId", e.target.value)} placeholder="— Không —" options={partners.map((c) => ({ value: c.id, label: c.name }))} />
+            <Select value={v.contractorId} onChange={(e) => set("contractorId", e.target.value)} placeholder={!v.contractorId && v.contractorText ? `${v.contractorText} (nhập tay, ngoài danh mục)` : "— Không —"} options={partners.map((c) => ({ value: c.id, label: c.name }))} />
           </Field>
           <Field label="Mức ưu tiên">
             <Select value={String(v.priority)} onChange={(e) => set("priority", Number(e.target.value))} options={[{ value: "1", label: "Gấp" }, { value: "2", label: "Bình thường" }, { value: "3", label: "Thấp" }]} />

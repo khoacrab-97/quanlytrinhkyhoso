@@ -122,6 +122,7 @@ export async function createForm(input: z.infer<typeof createSchema>, user: Curr
     const doc = await createDocument(
       {
         docNumber: nd.docNumber, title: input.content.docTitle, typeId: nd.typeId, projectId: nd.projectId, projectText: nd.projectId ? null : input.content.projectName, contractorId: nd.contractorId,
+        contractorText: nd.contractorId ? null : input.content.partnerName || null,
         departmentId, preparerId, submitterId: preparerId, recipientId: nd.recipientId,
         preparedDate: new Date(), priority: 2, notes: null, customFields: null, readyToSubmit: true,
       },
@@ -169,6 +170,8 @@ export async function formState(user: CurrentUser, form: Awaited<ReturnType<type
     reprintMinutes: minutes,
     reprintUntil,
     canEdit: handle && form.status === "DRAFT",
+    // Phiếu đã in: chỉ được cập nhật ô Nội dung khác (quản lý kiểm tra bổ sung), khi hồ sơ chưa kết thúc
+    canEditOther: handle && form.status === "PRINTED" && !closed,
     canPrint: handle && form.status === "DRAFT" && !closed && !atBks,
     // Ban kiểm soát đã trả về thì không in lại bản cũ: bắt buộc In ký lại (phiếu mới, có lý do)
     canReprint: handle && form.status === "PRINTED" && latest?.id === form.id && !returned && !closed && !!reprintUntil && reprintUntil > new Date(),
@@ -206,6 +209,17 @@ export async function updateForm(user: CurrentUser, id: string, body: { content:
   requireReason(form.resubmitNo, body.reason ?? form.resubmitReason);
   await prisma.signingForm.update({ where: { id }, data: { content: body.content, resubmitReason: form.resubmitNo > 0 ? body.reason ?? form.resubmitReason : null } });
   await audit({ userId: user.id, action: "form.update", entity: "SigningForm", entityId: id, detail: body, ip });
+}
+
+/** Phiếu đã in: cập nhật ô "Nội dung khác" (vd quản lý phụ trách kiểm tra và yêu cầu bổ sung); các ô khác giữ nguyên */
+export async function updateOtherContent(user: CurrentUser, id: string, otherContent: string, ip?: string | null) {
+  const form = await loadForm(user, id);
+  if (!canHandle(user, form)) throw new AppErrorLite(403, "Bạn không có quyền sửa phiếu này");
+  if (form.status !== "PRINTED") throw new AppErrorLite(409, "Phiếu chưa in: hãy dùng chức năng Sửa");
+  if (CLOSED.includes(form.document.status.category)) throw new AppErrorLite(409, `Hồ sơ đang ở trạng thái "${form.document.status.name}", không sửa được phiếu`);
+  const content = form.content as FormContent;
+  await prisma.signingForm.update({ where: { id }, data: { content: { ...content, otherContent } } });
+  await audit({ userId: user.id, action: "form.update_other", entity: "SigningForm", entityId: id, detail: { code: form.code, from: content.otherContent, to: otherContent }, ip });
 }
 
 /**
