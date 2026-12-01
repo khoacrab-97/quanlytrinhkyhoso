@@ -1,9 +1,14 @@
 "use client";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Building2, Eye, EyeOff, Lock, User } from "lucide-react";
+import dynamic from "next/dynamic";
+import { Eye, EyeOff, Lock, User } from "lucide-react";
 import { api } from "@/lib/client";
 import { Button, ErrorBox } from "@/components/ui";
+import { Logo } from "@/components/Logo";
+
+// Logo 3D (three.js) chỉ tải ở trình duyệt (không render phía máy chủ)
+const Logo3D = dynamic(() => import("@/components/Logo3D"), { ssr: false });
 
 function LoginForm() {
   const router = useRouter();
@@ -70,13 +75,14 @@ export default function LoginPage() {
           style={{ backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)", backgroundSize: "32px 32px" }}
         />
         <div className="relative flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-500 text-brand-900"><Building2 className="h-6 w-6" /></div>
+          <Logo className="h-11 w-11 shrink-0" />
           <div>
             <p className="font-bold tracking-wide">HỆ THỐNG QUẢN LÝ TRÌNH KÝ HỒ SƠ</p>
             <p className="text-sm text-slate-400">Dành cho doanh nghiệp xây dựng</p>
           </div>
         </div>
         <div className="relative max-w-md">
+          <Logo3D className="-ml-6 mb-2 h-56 w-56" />
           <h2 className="text-3xl font-bold leading-tight">Kiểm soát mọi hồ sơ trình ký — từ lúc lập đến khi lưu trữ.</h2>
           <ul className="mt-6 space-y-2 text-sm text-slate-300">
             <li>• Theo dõi hồ sơ đang nằm ở đâu, ai đang xử lý</li>
@@ -90,7 +96,7 @@ export default function LoginPage() {
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-700 text-white"><Building2 className="h-6 w-6" /></div>
+            <Logo className="mb-3 h-11 w-11" />
             <p className="font-bold text-brand-700">QUẢN LÝ TRÌNH KÝ HỒ SƠ</p>
           </div>
           <h1 className="text-2xl font-bold text-slate-900">Đăng nhập</h1>

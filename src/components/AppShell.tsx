@@ -3,13 +3,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  BarChart3, Bell, Building2, CalendarRange, ClipboardList, FileText, FolderCog, KeyRound, LayoutDashboard, LogOut, Menu, Printer, Route,
+  BarChart3, Bell, CalendarRange, ClipboardList, FileText, FolderCog, KeyRound, LayoutDashboard, LogOut, Menu, Printer, Route,
   Search, Settings, ShieldAlert, Undo2, X,
 } from "lucide-react";
 import { api, useApi } from "@/lib/client";
 import { fmtDateTime, toInputDate } from "@/lib/dates";
 import { can, isPlainStaff, ROLE_LABELS, type ApprovalRoleName, type Permission, type RoleName } from "@/lib/permissions";
 import { Button, cx, Field, Modal, ToastProvider, useToast } from "./ui";
+import { Logo } from "./Logo";
 
 export type ShellUser = { id: string; fullName: string; role: RoleName; approvalRole: ApprovalRoleName; departmentName: string | null; position: string | null; dataScope: string; preferences: Record<string, unknown>; catalogGrants: string[] };
 
@@ -219,7 +220,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: ReactN
   const sidebar = (
     <div className="flex h-full flex-col bg-brand-900 text-slate-300">
       <div className="flex items-center gap-2.5 px-5 py-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-500 text-brand-900"><Building2 className="h-5 w-5" /></div>
+        <Logo className="h-9 w-9 shrink-0" />
         <div className="leading-tight">
           <p className="text-sm font-bold text-white">TRÌNH KÝ HỒ SƠ</p>
           <p className="text-[11px] text-slate-400">Quản lý · Theo dõi · Phân tích</p>
