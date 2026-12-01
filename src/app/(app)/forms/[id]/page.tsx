@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useEffect, useState } from "react";
+import { use, useState } from "react";
 import { ArrowLeft, Lock, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { api, useApi } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
@@ -16,20 +16,9 @@ type Data = {
     prints: { id: string; printedAt: string; isReprint: boolean; printedBy: { fullName: string } }[];
     document: { id: string; code: string; title: string; submissionCount: number; returnCount: number; status: { name: string; color: string } };
   };
-  state: { reprintMinutes: number; reprintUntil: string | null; canEdit: boolean; canEditOther: boolean; canPrint: boolean; canReprint: boolean; canResubmit: boolean; nextResubmitNo: number; bksReturned: boolean; atBks: boolean };
+  state: { canEdit: boolean; canEditOther: boolean; canPrint: boolean; canReprint: boolean; canResubmit: boolean; nextResubmitNo: number; bksReturned: boolean; atBks: boolean };
   versions: { id: string; code: string; resubmitNo: number; status: string; printedAt: string | null; printCount: number }[];
 };
-
-function useCountdown(until: string | null) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!until) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [until]);
-  if (!until) return null;
-  return Math.max(0, new Date(until).getTime() - now);
-}
 
 export default function FormDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -44,19 +33,12 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
   // Sửa ô Nội dung khác của phiếu đã in (null = đóng hộp)
   const [other, setOther] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const left = useCountdown(data?.state.reprintUntil ?? null);
-
-  // Hết hạn in lại trong lúc đang mở trang -> tải lại quyền từ server
-  useEffect(() => {
-    if (left === 0 && data?.state.canReprint) mutate();
-  }, [left, data?.state.canReprint, mutate]);
 
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Spinner />;
   const { form, state, versions } = data;
-  const reprintOk = state.canReprint && (left ?? 0) > 0;
+  const reprintOk = state.canReprint;
   const locked = form.status === "PRINTED" && !reprintOk;
-  const mm = left !== null ? `${String(Math.floor(left / 60000)).padStart(2, "0")}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}` : "";
 
   const doPrint = () => {
     window.print(); // trình duyệt chờ đến khi hộp thoại in đóng
@@ -155,14 +137,14 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
               {state.canEdit && <Button variant="ghost" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={removeDraft}>Xóa nháp</Button>}
               {state.canPrint && <Button icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In phiếu</Button>}
               {state.canEditOther && <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => setOther(form.content.otherContent ?? "")}>Sửa Nội dung khác</Button>}
-              {form.status === "PRINTED" && reprintOk && <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In lại (còn {mm})</Button>}
+              {form.status === "PRINTED" && reprintOk && <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In lại</Button>}
               {me.role === "ADMIN" && form.status === "PRINTED" && <Button variant="ghost" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={removePrinted}>Xóa phiếu</Button>}
               {state.canResubmit && <Button variant="warning" icon={<RotateCcw className="h-4 w-4" />} onClick={() => setResubmitOpen(true)}>Trình ký lại</Button>}
             </div>
           </div>
           {form.status === "DRAFT" && (
             <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              Kiểm tra bản xem trước bên dưới rồi bấm <b>In phiếu</b>. Sau khi xác nhận đã in, nội dung phiếu được khóa, hồ sơ được ghi nhận {form.resubmitNo ? `trình lại lần ${form.resubmitNo}` : "trình ký lần đầu"}, và bạn được in lại trong {state.reprintMinutes} phút.
+              Kiểm tra bản xem trước bên dưới rồi bấm <b>In phiếu</b>. Sau khi xác nhận đã in, nội dung phiếu được khóa, hồ sơ được ghi nhận {form.resubmitNo ? `trình lại lần ${form.resubmitNo}` : "trình ký lần đầu"}, và bạn được in lại cho tới khi hồ sơ chuyển sang Ban kiểm soát.
             </p>
           )}
           {form.status === "PRINTED" && state.bksReturned && state.canResubmit && (
@@ -172,7 +154,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
           )}
           {form.status === "PRINTED" && !reprintOk && !state.bksReturned && (
             <p className="mt-3 flex items-center gap-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-              <Lock className="h-4 w-4" /> Đã quá {state.reprintMinutes} phút kể từ lần in đầu — không được in lại. {state.canResubmit ? "Nếu cần trình lại, bấm \"Trình ký lại\" và ghi rõ lý do." : ""}
+              <Lock className="h-4 w-4" /> {state.atBks ? "Hồ sơ đã chuyển sang Ban kiểm soát" : "Không phải phiếu mới nhất hoặc hồ sơ đã kết thúc"} — không được in lại. {state.canResubmit ? "Nếu cần trình lại, bấm \"Trình ký lại\" và ghi rõ lý do." : ""}
             </p>
           )}
         </div>

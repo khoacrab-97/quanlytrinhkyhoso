@@ -3,13 +3,13 @@
 //  - Mỗi lần trình (lần đầu / trình lại lần n) là một phiếu riêng.
 //  - Phiếu ĐANG SOẠN được sửa; khi người dùng xác nhận đã in -> khóa nội dung,
 //    ghi nhận 1 lần trình ký vào hồ sơ (engine workflow) và bắt đầu tính hạn in lại.
-//  - Được in lại trong N phút (mặc định 60) kể từ lần in đầu; sau đó phải "Trình ký lại"
+//  - Được in lại (không giới hạn thời gian) cho tới khi hồ sơ chuyển sang Ban kiểm soát; sau đó phải "Trình ký lại"
 //    (bắt buộc nhập lý do, số lần tự tăng).
 // =============================================================
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { audit, getSettings, numSetting } from "./audit";
+import { audit } from "./audit";
 import { AppErrorLite } from "./errors";
 import { createDocument } from "./documents";
 import { canModifyDocument, documentScopeWhere } from "./scope";
@@ -58,10 +58,6 @@ export const createSchema = z.object({
   content: contentSchema,
   reason: z.string().trim().max(2000).optional().nullable().transform((v) => v || null),
 });
-
-export async function reprintMinutes() {
-  return numSetting(await getSettings(), "form.reprintMinutes", 60);
-}
 
 export { formatFormCode };
 
@@ -159,22 +155,19 @@ function canHandle(user: CurrentUser, form: Awaited<ReturnType<typeof loadForm>>
 
 /** Trạng thái quyền thao tác của phiếu tại thời điểm hiện tại (giờ server là chuẩn) */
 export async function formState(user: CurrentUser, form: Awaited<ReturnType<typeof loadForm>>) {
-  const minutes = await reprintMinutes();
   const latest = await prisma.signingForm.findFirst({ where: { documentId: form.documentId }, orderBy: { resubmitNo: "desc" }, select: { id: true } });
   const handle = canHandle(user, form);
-  const reprintUntil = form.printedAt ? new Date(form.printedAt.getTime() + minutes * 60_000) : null;
   const closed = CLOSED.includes(form.document.status.category);
   const returned = form.document.status.category === "RETURNED";
   const atBks = NO_WITHDRAW_STAGES.includes(form.document.status.code);
   return {
-    reprintMinutes: minutes,
-    reprintUntil,
     canEdit: handle && form.status === "DRAFT",
     // Phiếu đã in: chỉ được cập nhật ô Nội dung khác (quản lý kiểm tra bổ sung), khi hồ sơ chưa kết thúc
     canEditOther: handle && form.status === "PRINTED" && !closed,
     canPrint: handle && form.status === "DRAFT" && !closed && !atBks,
     // Ban kiểm soát đã trả về thì không in lại bản cũ: bắt buộc In ký lại (phiếu mới, có lý do)
-    canReprint: handle && form.status === "PRINTED" && latest?.id === form.id && !returned && !closed && !!reprintUntil && reprintUntil > new Date(),
+    // In lại phiếu mới nhất khi hồ sơ chưa chuyển sang Ban kiểm soát (đang chờ Phụ trách liên quan / Quản lý phòng ban)
+    canReprint: handle && form.status === "PRINTED" && latest?.id === form.id && !returned && !closed && !atBks,
     // Đang ở Ban kiểm soát hoặc chờ TGĐ ký: người lập chưa được trình ký lại (chỉ khi BKS trả về)
     canResubmit: handle && form.status === "PRINTED" && latest?.id === form.id && !closed && !atBks,
     nextResubmitNo: form.document.submissionCount,
@@ -245,7 +238,7 @@ export async function deleteForm(user: CurrentUser, id: string, ip?: string | nu
 /**
  * Người dùng xác nhận đã in.
  * - Phiếu đang soạn: khóa nội dung + ghi nhận trình ký vào hồ sơ.
- * - Phiếu đã in: chỉ cho in lại trong thời hạn.
+ * - Phiếu đã in: chỉ cho in lại khi hồ sơ chưa chuyển sang Ban kiểm soát.
  */
 export async function confirmPrint(user: CurrentUser, id: string, ip?: string | null) {
   const form = await loadForm(user, id);
@@ -258,7 +251,9 @@ export async function confirmPrint(user: CurrentUser, id: string, ip?: string | 
       throw new AppErrorLite(409, "Ban kiểm soát đã trả hồ sơ: không được in lại phiếu cũ. Vui lòng chọn \"Trình ký lại\".");
     }
     if (!state.canReprint) {
-      throw new AppErrorLite(409, `Đã quá ${state.reprintMinutes} phút kể từ lần in đầu, không được in lại. Vui lòng chọn "Trình ký lại".`);
+      throw new AppErrorLite(409, state.atBks
+        ? "Hồ sơ đã chuyển sang Ban kiểm soát: không được in lại phiếu."
+        : "Không được in lại phiếu này (không phải phiếu mới nhất hoặc hồ sơ đã kết thúc).");
     }
     await prisma.$transaction([
       prisma.signingFormPrint.create({ data: { formId: id, printedById: user.id, printedAt: now, isReprint: true } }),

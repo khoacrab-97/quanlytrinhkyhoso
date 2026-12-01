@@ -1,4 +1,4 @@
-// Kiểm thử quy tắc phiếu trình ký: in -> khóa, in lại trong 60 phút, quá hạn phải trình ký lại có lý do.
+// Kiểm thử quy tắc phiếu trình ký: in -> khóa, in lại khi chưa tới Ban kiểm soát, sau đó phải trình ký lại có lý do.
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -77,19 +77,19 @@ describe("Phiếu trình ký", () => {
     assert.equal(after.docTitle, content.docTitle);
   });
 
-  test("in lại trong thời hạn được ghi nhận", async () => {
+  test("in lại khi chưa tới Ban kiểm soát được ghi nhận", async () => {
     const r = await confirmPrint(me, formId);
     assert.equal(r.reprint, true);
     assert.equal((await load(formId)).printCount, 2);
     assert.equal(await prisma.signingFormPrint.count({ where: { formId } }), 2);
   });
 
-  test("quá 60 phút: không được in lại", async () => {
-    await prisma.signingForm.update({ where: { id: formId }, data: { printedAt: new Date(Date.now() - 61 * 60_000) } });
+  test("in lại không giới hạn thời gian khi hồ sơ chưa tới Ban kiểm soát", async () => {
+    await prisma.signingForm.update({ where: { id: formId }, data: { printedAt: new Date(Date.now() - 3 * 86_400_000) } });
     const st = await formState(me, await load(formId));
-    assert.equal(st.canReprint, false);
+    assert.equal(st.canReprint, true, "đã in 3 ngày vẫn in lại được");
     assert.equal(st.canResubmit, true);
-    await assert.rejects(() => confirmPrint(me, formId), /không được in lại/);
+    assert.equal((await confirmPrint(me, formId)).reprint, true);
   });
 
   test("trình ký lại bắt buộc lý do, số lần tự tăng = 1", async () => {
@@ -114,9 +114,11 @@ describe("Phiếu trình ký", () => {
   test("ở Ban kiểm soát: người lập chưa trình ký lại được; BKS bấm Trả về (nhóm lỗi) rồi mới trình ký lại", async () => {
     const forms = await prisma.signingForm.findMany({ where: { documentId: docId }, orderBy: { resubmitNo: "desc" } });
     const latest = forms[0];
-    await prisma.signingForm.update({ where: { id: latest.id }, data: { printedAt: new Date() } }); // còn trong 60 phút
     await performAction(docId, { action: "advance", stage: "STAGE_BKS" }, me);
-    assert.equal((await formState(me, await load(latest.id))).atBks, true);
+    const atBks = await formState(me, await load(latest.id));
+    assert.equal(atBks.atBks, true);
+    assert.equal(atBks.canReprint, false, "đã chuyển sang Ban kiểm soát: không in lại");
+    await assert.rejects(() => confirmPrint(me, latest.id), /Ban kiểm soát: không được in lại/);
     await assert.rejects(() => resubmitForm(me, latest.id, { reason: "Sai số liệu bảng tổng hợp" }), /không được rút về/);
     const cat = await prisma.errorCategory.findFirstOrThrow({ where: { code: "ND" } });
     await performAction(docId, { action: "return", requirement: "Sai số liệu bảng tổng hợp", errors: [{ categoryId: cat.id, customReason: "Sai số liệu bảng tổng hợp" }] }, me);
@@ -129,7 +131,7 @@ describe("Phiếu trình ký", () => {
     assert.equal(d.returnCount, 1);
     assert.equal(d.returns[0].errors[0].categoryId, cat.id);
     assert.equal(d.returns[0].errors[0].customReason, "Sai số liệu bảng tổng hợp");
-    // Phiếu cũ không được in lại dù còn trong thời hạn
+    // BKS đã trả về: phiếu cũ không được in lại
     const st = await formState(me, await load(latest.id));
     assert.equal(st.canReprint, false);
     await assert.rejects(() => confirmPrint(me, latest.id), /không được in lại/);

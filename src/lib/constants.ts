@@ -95,7 +95,6 @@ export function projectLabel(d: { project?: { code: string; name: string } | nul
 
 /** Cấu hình mặc định (có thể sửa trong Quản trị hệ thống > Cấu hình) */
 export const DEFAULT_SETTINGS: Record<string, { value: string; label: string }> = {
-  "form.reprintMinutes": { value: "60", label: "Phiếu trình ký: được in lại trong (phút) sau lần in đầu" },
 };
 
 export const ALLOWED_UPLOAD_EXT = [
