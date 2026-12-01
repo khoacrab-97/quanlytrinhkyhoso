@@ -220,10 +220,10 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
     }
   };
   const del = async () => {
-    // Quản trị viên xóa hẳn, không cần lý do; người khác xóa mềm, phải nhập lý do
+    // Xóa = ẩn hồ sơ (khôi phục được). Quản trị viên không cần lý do; người khác phải nhập lý do
     const admin = me.role === "ADMIN";
     const reason = admin
-      ? await confirm("Xóa hồ sơ", <>Hồ sơ <b>{doc.code}</b> sẽ bị xóa hẳn khỏi hệ thống, kèm mọi phiếu, lịch sử và file đính kèm. Không khôi phục được. Tiếp tục?</>, { danger: true })
+      ? await confirm("Xóa hồ sơ", <>Xóa hồ sơ <b>{doc.code}</b>? Hồ sơ được chuyển vào mục Hồ sơ đã xóa (Quản trị hệ thống → Sao lưu & dữ liệu mẫu), khôi phục được cho tới khi Quản trị viên xóa hẳn khỏi CSDL.</>, { danger: true })
       : await confirm("Xóa hồ sơ", <>Hồ sơ <b>{doc.code}</b> sẽ bị ẩn khỏi hệ thống (xóa mềm, lịch sử vẫn lưu trong nhật ký). Tiếp tục?</>, { danger: true, input: "Lý do xóa" });
     if (!reason) return;
     try {

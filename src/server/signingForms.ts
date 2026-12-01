@@ -11,7 +11,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit, getSettings, numSetting } from "./audit";
 import { AppErrorLite } from "./errors";
-import { createDocument, purgeDocument } from "./documents";
+import { createDocument } from "./documents";
 import { canModifyDocument, documentScopeWhere } from "./scope";
 import { formatFormCode, performAction } from "./workflow";
 import { NO_WITHDRAW_STAGES, noWithdrawMessage } from "@/lib/constants";
@@ -211,8 +211,8 @@ export async function updateForm(user: CurrentUser, id: string, body: { content:
 /**
  * Xóa phiếu.
  * - Phiếu đang soạn: người được xử lý phiếu xóa được (không ảnh hưởng số liệu).
- * - Phiếu đã in (đang trình hoặc đã xong): chỉ Quản trị viên; xóa hẳn hồ sơ của phiếu (kèm mọi phiếu,
- *   lịch sử và file đính kèm) để danh sách, theo dõi và thống kê không còn số liệu lệch.
+ * - Phiếu đã in (đang trình hoặc đã xong): chỉ Quản trị viên; xóa (ẩn) hồ sơ của phiếu để danh sách, theo dõi
+ *   và thống kê không còn số liệu lệch. Hồ sơ vẫn lưu trong CSDL, khôi phục được cho tới khi xóa hẳn.
  */
 export async function deleteForm(user: CurrentUser, id: string, ip?: string | null) {
   const form = await loadForm(user, id);
@@ -223,7 +223,7 @@ export async function deleteForm(user: CurrentUser, id: string, ip?: string | nu
     return { documentDeleted: false };
   }
   if (user.role !== "ADMIN") throw new AppErrorLite(403, "Phiếu đã in chỉ Quản trị viên được xóa");
-  await purgeDocument(form.documentId);
+  await prisma.document.update({ where: { id: form.documentId }, data: { deletedAt: new Date() } });
   await audit({ userId: user.id, action: "form.delete", entity: "SigningForm", entityId: id, detail: { code: form.code, document: form.document.code, status: form.document.status.name }, ip });
   return { documentDeleted: true };
 }

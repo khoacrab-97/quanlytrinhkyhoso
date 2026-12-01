@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CheckCircle2, DatabaseBackup, Download, Pencil, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, DatabaseBackup, Download, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { api, download, qs, useApi, useLookups } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
 import { ROLE_LABELS } from "@/lib/permissions";
@@ -256,7 +256,7 @@ function Data() {
   const { confirm, dialog } = useConfirm();
   const { data: backups, mutate } = useApi<{ name: string; size: number; createdAt: string }[]>("/api/admin/backup");
   const { data: counts, mutate: mutCounts } = useApi<{ sample: number; official: number }>("/api/admin/sample");
-  const { data: hidden, mutate: mutHidden } = useApi<{ deleted: number }>("/api/admin/deleted");
+  const { data: hidden, mutate: mutHidden } = useApi<{ deleted: number; rows: { id: string; code: string; title: string; deletedAt: string; preparer: { fullName: string } }[] }>("/api/admin/deleted");
   const [busy, setBusy] = useState<string | null>(null);
   const backup = async () => {
     setBusy("backup");
@@ -283,8 +283,23 @@ function Data() {
       setBusy(null);
     }
   };
+  // Khôi phục / xóa hẳn từng hồ sơ đã xóa
+  const actDeleted = async (r: { id: string; code: string }, action: "restore" | "purge") => {
+    if (action === "purge" && !(await confirm("Xóa hẳn khỏi CSDL", <>Xóa vĩnh viễn hồ sơ <b>{r.code}</b> cùng phiếu, lịch sử, file đính kèm. Không khôi phục được.</>, { danger: true }))) return;
+    setBusy(`${action}-${r.id}`);
+    try {
+      await api("/api/admin/deleted", { method: "POST", json: { id: r.id, action } });
+      toast("success", action === "restore" ? `Đã khôi phục hồ sơ ${r.code}` : `Đã xóa hẳn hồ sơ ${r.code}`);
+      mutHidden();
+      mutCounts();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
   const purgeDeleted = async () => {
-    if (!(await confirm("Dọn hồ sơ đã xóa", <>Sẽ xóa vĩnh viễn <b>{hidden?.deleted}</b> hồ sơ đã xóa trước đây (đang bị ẩn) cùng phiếu, lịch sử, file đính kèm của chúng. Không khôi phục được. Nên sao lưu trước.</>, { danger: true }))) return;
+    if (!(await confirm("Xóa hẳn tất cả hồ sơ đã xóa", <>Sẽ xóa vĩnh viễn <b>{hidden?.deleted}</b> hồ sơ đã xóa (đang ẩn) cùng phiếu, lịch sử, file đính kèm của chúng. Không khôi phục được. Nên sao lưu trước.</>, { danger: true }))) return;
     setBusy("purgeDeleted");
     try {
       const r = await api<{ deleted: number }>("/api/admin/deleted", { method: "DELETE" });
@@ -325,9 +340,33 @@ function Data() {
         <Button className="mt-4" variant="danger" disabled={!counts?.sample} loading={busy === "purge"} icon={<Trash2 className="h-4 w-4" />} onClick={purge}>Xóa toàn bộ dữ liệu mẫu</Button>
         <p className="mt-2 text-xs text-slate-500">Danh mục mẫu (công trình, nhân sự mẫu…) không bị xóa tự động; có thể vô hiệu hóa trong Danh mục.</p>
       </Card>
-      <Card title="Hồ sơ đã xóa (đang ẩn)" subtitle="Hồ sơ bị xóa mềm trước đây vẫn còn trong CSDL nhưng không hiện ở danh sách. Có thể dọn hẳn.">
-        <div className="rounded-lg bg-slate-50 p-4"><p className="text-xs text-slate-500">Hồ sơ đang ẩn</p><p className="text-2xl font-bold">{hidden?.deleted ?? "…"}</p></div>
-        <Button className="mt-4" variant="danger" disabled={!hidden?.deleted} loading={busy === "purgeDeleted"} icon={<Trash2 className="h-4 w-4" />} onClick={purgeDeleted}>Dọn hẳn khỏi CSDL</Button>
+      <Card
+        title={`Hồ sơ đã xóa (${hidden?.deleted ?? "…"})`}
+        subtitle="Hồ sơ đã xóa được giữ lại trong CSDL (không hiện ở danh sách, báo cáo). Khôi phục khi cần, hoặc xóa hẳn khỏi CSDL."
+        actions={<Button variant="danger" disabled={!hidden?.deleted} loading={busy === "purgeDeleted"} icon={<Trash2 className="h-4 w-4" />} onClick={purgeDeleted}>Xóa hẳn tất cả</Button>}
+        bodyClass="p-0"
+      >
+        {!hidden ? <Spinner /> : (
+          <div className="max-h-80 overflow-auto">
+            <table className="w-full">
+              <thead><tr><th className="th">Hồ sơ</th><th className="th">Người lập</th><th className="th">Ngày xóa</th><th className="th"></th></tr></thead>
+              <tbody>
+                {!hidden.rows.length && <tr><td colSpan={4} className="td py-6 text-center text-slate-400">Không có hồ sơ đã xóa</td></tr>}
+                {hidden.rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="td"><b>{r.code}</b><p className="max-w-[260px] truncate text-xs text-slate-500" title={r.title}>{r.title}</p></td>
+                    <td className="td">{r.preparer.fullName}</td>
+                    <td className="td">{fmtDateTime(r.deletedAt)}</td>
+                    <td className="td whitespace-nowrap text-right">
+                      <Button size="sm" variant="secondary" loading={busy === `restore-${r.id}`} icon={<RotateCcw className="h-4 w-4" />} onClick={() => actDeleted(r, "restore")}>Khôi phục</Button>{" "}
+                      <Button size="sm" variant="danger" loading={busy === `purge-${r.id}`} icon={<Trash2 className="h-4 w-4" />} onClick={() => actDeleted(r, "purge")}>Xóa hẳn</Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
       {dialog}
     </div>

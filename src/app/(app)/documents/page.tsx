@@ -119,9 +119,9 @@ function DocumentsInner() {
     }
   };
 
-  // Quản trị viên xóa hẳn hồ sơ ngay trên danh sách, không cần lý do
+  // Quản trị viên xóa (ẩn) hồ sơ ngay trên danh sách, không cần lý do; khôi phục được
   const delDoc = async (r: Row) => {
-    if (!(await confirm("Xóa hồ sơ", <>Hồ sơ <b>{r.code}</b> sẽ bị xóa hẳn khỏi hệ thống, kèm mọi phiếu, lịch sử và file đính kèm. Không khôi phục được. Tiếp tục?</>, { danger: true }))) return;
+    if (!(await confirm("Xóa hồ sơ", <>Xóa hồ sơ <b>{r.code}</b>? Hồ sơ được chuyển vào mục Hồ sơ đã xóa (Quản trị hệ thống → Sao lưu & dữ liệu mẫu), khôi phục được cho tới khi Quản trị viên xóa hẳn khỏi CSDL.</>, { danger: true }))) return;
     try {
       await api(`/api/documents/${r.id}`, { method: "DELETE" });
       toast("success", "Đã xóa hồ sơ");

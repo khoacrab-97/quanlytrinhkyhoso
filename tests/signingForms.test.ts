@@ -6,7 +6,7 @@ import path from "node:path";
 import { prisma } from "../src/lib/prisma";
 import { confirmPrint, contentSchema, createForm, deleteForm, formatFormCode, resubmitForm, updateForm, formState } from "../src/server/signingForms";
 import { performAction } from "../src/server/workflow";
-import { deleteDocument } from "../src/server/documents";
+import { deleteDocument, purgeDeletedDocument, restoreDocument } from "../src/server/documents";
 import { uploadDir } from "../src/server/storage";
 import type { CurrentUser } from "../src/server/session";
 
@@ -151,37 +151,43 @@ describe("Phiếu trình ký", () => {
     await assert.rejects(() => createForm({ documentId: docId, newDocument: null, content, reason: "Thêm phiếu nữa" }, me), /phiếu chưa in/);
   });
 
-  test("phiếu đã in: chỉ Quản trị viên xóa được, xóa hẳn hồ sơ", async () => {
+  test("phiếu đã in: chỉ Quản trị viên xóa được, hồ sơ được ẩn (còn trong CSDL)", async () => {
     const printed = await prisma.signingForm.findFirstOrThrow({ where: { documentId: docId, status: "PRINTED" } });
     const manager = { ...me, role: "MANAGER" as const, approvalRole: "STAFF" as const };
     await assert.rejects(() => deleteForm(manager, printed.id), /chỉ Quản trị viên/);
     assert.deepEqual(await deleteForm(me, printed.id), { documentDeleted: true });
-    assert.equal(await prisma.document.findUnique({ where: { id: docId } }), null, "hồ sơ đã bị xóa hẳn");
-    assert.equal(await prisma.signingForm.count({ where: { documentId: docId } }), 0, "không còn phiếu nào của hồ sơ");
+    assert.ok((await prisma.document.findUniqueOrThrow({ where: { id: docId } })).deletedAt, "hồ sơ bị ẩn, vẫn còn trong CSDL");
+    assert.ok(await prisma.signingForm.count({ where: { documentId: docId } }), "phiếu vẫn lưu để khôi phục");
   });
 
-  test("Quản trị viên xóa hồ sơ: xóa hẳn kèm file đính kèm, không cần lý do", async () => {
+  test("Quản trị viên xóa hồ sơ: ẩn, khôi phục được; xóa hẳn kèm file đính kèm là bước riêng", async () => {
     const f = await createForm({ documentId: null, newDocument: newDoc, content, reason: null }, me);
     const stored = `test-${Date.now()}.txt`;
     await fs.mkdir(uploadDir(), { recursive: true });
     await fs.writeFile(path.join(uploadDir(), stored), "x");
     await prisma.attachment.create({ data: { documentId: f.documentId, fileName: "a.txt", storedName: stored, mimeType: "text/plain", size: 1, uploadedById: me.id } });
     await deleteDocument(f.documentId, me, undefined);
-    assert.equal(await prisma.document.findUnique({ where: { id: f.documentId } }), null, "hồ sơ đã bị xóa hẳn");
+    assert.ok((await prisma.document.findUniqueOrThrow({ where: { id: f.documentId } })).deletedAt, "xóa = ẩn hồ sơ");
+    await fs.access(path.join(uploadDir(), stored)); // file vẫn còn để khôi phục
+    await restoreDocument(f.documentId);
+    assert.equal((await prisma.document.findUniqueOrThrow({ where: { id: f.documentId } })).deletedAt, null, "khôi phục được");
+    await assert.rejects(() => purgeDeletedDocument(f.documentId), /không có trong danh sách đã xóa/, "chỉ xóa hẳn hồ sơ đã xóa");
+    await deleteDocument(f.documentId, me, undefined);
+    await purgeDeletedDocument(f.documentId);
+    assert.equal(await prisma.document.findUnique({ where: { id: f.documentId } }), null, "đã xóa hẳn khỏi CSDL");
     await assert.rejects(() => fs.access(path.join(uploadDir(), stored)), "file đính kèm đã bị xóa khỏi ổ đĩa");
   });
 
   test("nhập tay dự án ngoài danh mục: lưu được, hồ sơ giữ tên đã nhập, không thêm vào Danh mục", async () => {
     const name = "Các công trình của CĐT test nhập tay";
-    const before = await prisma.project.count();
     assert.equal(contentSchema.safeParse({ ...content, projectName: "  " }).success, false, "ô Dự án / Công trình trên phiếu bắt buộc nhập");
     await assert.rejects(() => createForm({ documentId: null, newDocument: { ...newDoc!, projectId: null }, content: { ...content, projectName: "" }, reason: null }, me), /Chọn công trình/);
     const f = await createForm({ documentId: null, newDocument: { ...newDoc!, projectId: null }, content: { ...content, projectName: name }, reason: null }, me);
     const d = await prisma.document.findUniqueOrThrow({ where: { id: f.documentId } });
     assert.equal(d.projectId, null);
     assert.equal(d.projectText, name);
-    assert.equal(await prisma.project.count(), before, "không thêm công trình vào Danh mục");
+    assert.equal(await prisma.project.count({ where: { name } }), 0, "không thêm công trình vào Danh mục");
     await assert.rejects(() => prisma.document.update({ where: { id: f.documentId }, data: { projectText: " " } }), /Document_project_required/, "CSDL không cho hồ sơ thiếu công trình");
-    await deleteDocument(f.documentId, me, undefined);
+    await prisma.document.delete({ where: { id: f.documentId } });
   });
 });
