@@ -112,6 +112,8 @@ describe("Phiếu trình ký", () => {
     assert.equal(d.status.code, "STAGE_CHECK", "in ký lại -> quay về giai đoạn Trình Phụ trách liên quan");
     assert.equal(d.submissions[0].result, "WITHDRAWN", "lần trình trước đang chờ được đánh dấu rút lại");
     assert.equal(d.submissions[1].result, "PENDING");
+    const note = await prisma.documentActivity.findFirstOrThrow({ where: { documentId: docId, content: { contains: f2.code } }, orderBy: { startedAt: "desc" } });
+    assert.match(note.content ?? "", /Trình lần 2\./, "phiếu trình ký lại đầu tiên = trình lần 2");
   });
 
   test("ở Ban kiểm soát: người lập chưa trình ký lại được; BKS bấm Trả về (nhóm lỗi) rồi mới trình ký lại", async () => {

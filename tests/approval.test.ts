@@ -207,6 +207,76 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     }
   });
 
+  test("Chế độ người lập xác nhận tất cả: người lập xác nhận PTLQ, QLPB, BKS, trả về kèm nội dung và TGĐ đã ký", async () => {
+    const key = "approval.preparerConfirm";
+    const prev = await prisma.systemSetting.findUnique({ where: { key } });
+    const type = await prisma.documentType.findFirstOrThrow();
+    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const doc = await createDocument(
+      { docNumber: null, title: "Hồ sơ người lập xác nhận tất cả", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
+      u.lap,
+      { isSample: true },
+    );
+    const adv = (who: string, stage: string) => performAction(doc.id, { action: "advance", stage: stage as never }, u[who]);
+    const st = async () => (await prisma.document.findUniqueOrThrow({ where: { id: doc.id }, include: { status: true } })).status.code;
+    const pend = async (who: string) => (await prisma.document.count({ where: { AND: [{ id: doc.id }, pendingForWhere(await loadApprover(prisma, u[who].id))] } })) === 1;
+    const cat = await prisma.errorCategory.findFirstOrThrow();
+    try {
+      await prisma.systemSetting.upsert({ where: { key }, create: { key, value: "2" }, update: { value: "2" } });
+      await performAction(doc.id, { action: "submit" }, u.lap);
+      await adv("lap", "STAGE_MANAGER");
+      await adv("lap", "STAGE_BKS");
+      assert.equal(await pend("lap"), true, "giai đoạn Ban kiểm soát vẫn chờ người lập");
+      assert.equal(await pend("bks"), true, "Ban kiểm soát vẫn thấy chờ xác nhận");
+      await assert.rejects(() => performAction(doc.id, { action: "return", requirement: "x", errors: [{ categoryId: cat.id, customReason: "x" }] }, u.ptlq2), /Chỉ Ban kiểm soát/, "người khác không trả về được");
+      await performAction(doc.id, { action: "return", requirement: "Thiếu chữ ký nhà thầu", errors: [{ categoryId: cat.id, customReason: "Thiếu chữ ký nhà thầu" }] }, u.lap);
+      assert.equal(await st(), "BKS_RETURNED");
+      const ret = await prisma.documentReturn.findFirstOrThrow({ where: { documentId: doc.id } });
+      assert.equal(ret.requirement, "Thiếu chữ ký nhà thầu", "lưu nội dung trả về do người lập nhập");
+      const retAct = await prisma.documentActivity.findFirstOrThrow({ where: { documentId: doc.id, type: "RETURN" } });
+      assert.match(retAct.content ?? "", /Người lập ghi nhận thay/);
+
+      await performAction(doc.id, { action: "submit" }, u.lap);
+      await adv("lap", "STAGE_MANAGER");
+      await adv("lap", "STAGE_BKS");
+      await adv("lap", "STAGE_CEO");
+      await adv("lap", "CEO_SIGNED");
+      assert.equal(await st(), "CEO_SIGNED");
+
+      await prisma.systemSetting.update({ where: { key }, data: { value: "1" } });
+      assert.equal(await pend("lap"), false);
+    } finally {
+      if (prev) await prisma.systemSetting.update({ where: { key }, data: { value: prev.value } });
+      else await prisma.systemSetting.delete({ where: { key } });
+      await prisma.document.delete({ where: { id: doc.id } });
+    }
+  });
+
+  test("Chế độ chỉ PTLQ / QLPB: người lập không xác nhận / trả về thay Ban kiểm soát", async () => {
+    const key = "approval.preparerConfirm";
+    const prev = await prisma.systemSetting.findUnique({ where: { key } });
+    const type = await prisma.documentType.findFirstOrThrow();
+    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const doc = await createDocument(
+      { docNumber: null, title: "Hồ sơ chế độ 1 ở BKS", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
+      u.lap,
+      { isSample: true },
+    );
+    const cat = await prisma.errorCategory.findFirstOrThrow();
+    try {
+      await prisma.systemSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
+      await performAction(doc.id, { action: "submit" }, u.lap);
+      await performAction(doc.id, { action: "advance", stage: "STAGE_MANAGER" as never }, u.lap);
+      await performAction(doc.id, { action: "advance", stage: "STAGE_BKS" as never }, u.lap);
+      await assert.rejects(() => performAction(doc.id, { action: "return", requirement: "x", errors: [{ categoryId: cat.id, customReason: "x" }] }, u.lap), /Chỉ Ban kiểm soát/);
+      await assert.rejects(() => performAction(doc.id, { action: "advance", stage: "STAGE_CEO" as never }, u.lap), /Chỉ Ban kiểm soát/);
+    } finally {
+      if (prev) await prisma.systemSetting.update({ where: { key }, data: { value: prev.value } });
+      else await prisma.systemSetting.delete({ where: { key } });
+      await prisma.document.delete({ where: { id: doc.id } });
+    }
+  });
+
   test("Người lập là Phụ trách liên quan: bỏ qua bước PTLQ, chuyển thẳng Quản lý phòng ban", async () => {
     const type = await prisma.documentType.findFirstOrThrow();
     const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });

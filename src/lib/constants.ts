@@ -97,8 +97,9 @@ export const PREPARER_CONFIRM_KEY = "approval.preparerConfirm";
 
 /** Cấu hình mặc định (có thể sửa trong Quản trị hệ thống > Cấu hình) */
 export const DEFAULT_SETTINGS: Record<string, { value: string; label: string }> = {
-  // "1": người lập hồ sơ tự theo dõi và bấm xác nhận thay Phụ trách liên quan / Quản lý phòng ban (họ vẫn xác nhận được như cũ)
-  [PREPARER_CONFIRM_KEY]: { value: "0", label: "Người lập tự xác nhận thay Phụ trách liên quan và Quản lý phòng ban" },
+  // Người lập hồ sơ tự theo dõi và bấm xác nhận thay (người có thẩm quyền vẫn xác nhận được như cũ):
+  // "0" tắt, "1" thay Phụ trách liên quan / Quản lý phòng ban, "2" thay tất cả các bước (gồm Ban kiểm soát: kiểm duyệt / trả về, TGĐ đã ký)
+  [PREPARER_CONFIRM_KEY]: { value: "0", label: "Người lập tự xác nhận thay người có thẩm quyền" },
 };
 
 export const ALLOWED_UPLOAD_EXT = [

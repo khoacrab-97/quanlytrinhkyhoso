@@ -11,7 +11,7 @@ export const GET = handler(async ({ req, user }) => {
     const c = f.content as FormContent;
     return {
       code: f.code, document: f.document.code, docTitle: c.docTitle, project: c.projectName, partner: c.partnerName, department: c.departmentName,
-      kind: f.status === "DRAFT" ? "Đang soạn" : f.resubmitNo === 0 ? "Lần đầu" : `Trình lại lần ${f.resubmitNo}`,
+      kind: f.status === "DRAFT" ? "Đang soạn" : f.resubmitNo === 0 ? "Lần đầu" : `Trình lần ${f.resubmitNo + 1}`,
       reason: f.resubmitReason ?? "", submitDate: c.submitDate, printedAt: f.printedAt, printCount: f.printCount,
       createdBy: f.createdBy.fullName, status: f.document.status.name, other: c.otherContent,
     };

@@ -254,10 +254,11 @@ function Settings() {
     <Card title="Cấu hình hệ thống" subtitle="Tham số nghiệp vụ" actions={<Button loading={busy} onClick={save}>Lưu cấu hình</Button>}>
       <div className="grid gap-4 md:grid-cols-2">
         {data.map((d) => d.key === PREPARER_CONFIRM_KEY ? (
-          <Field key={d.key} label="Chế độ xác nhận Phụ trách liên quan / Quản lý phòng ban">
+          <Field key={d.key} label="Chế độ xác nhận các bước trình ký">
             <select className="input" value={v[d.key] ?? "0"} onChange={(e) => setV({ ...v, [d.key]: e.target.value })}>
-              <option value="0">Phụ trách liên quan / Quản lý phòng ban tự bấm xác nhận</option>
-              <option value="1">Người lập tự theo dõi và bấm xác nhận thay (PTLQ / QLPB vẫn xác nhận được)</option>
+              <option value="0">Người có thẩm quyền tự bấm xác nhận (PTLQ, QLPB, Ban kiểm soát)</option>
+              <option value="1">Người lập tự theo dõi và bấm xác nhận thay PTLQ / QLPB (PTLQ / QLPB vẫn xác nhận được)</option>
+              <option value="2">Người lập tự xác nhận tất cả các bước: PTLQ, QLPB, Ban kiểm soát (kiểm duyệt / trả về), TGĐ đã ký</option>
             </select>
           </Field>
         ) : <Field key={d.key} label={d.label} hint={d.key}><input className="input" value={v[d.key] ?? ""} onChange={(e) => setV({ ...v, [d.key]: e.target.value })} /></Field>)}

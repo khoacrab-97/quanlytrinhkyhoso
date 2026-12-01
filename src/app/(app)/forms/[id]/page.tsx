@@ -123,7 +123,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded bg-brand-50 px-2 py-0.5 font-mono text-sm font-bold text-brand-700">{form.code}</span>
                 {form.status === "DRAFT" ? <Badge tone="orange">Đang soạn - chưa in</Badge> : <Badge tone="green">Đã in · {form.printCount} lần</Badge>}
-                <Badge tone={form.resubmitNo ? "red" : "blue"}>{form.resubmitNo ? `Trình lại lần ${form.resubmitNo}` : "Trình lần đầu"}</Badge>
+                <Badge tone={form.resubmitNo ? "red" : "blue"}>{form.resubmitNo ? `Trình lần ${form.resubmitNo + 1}` : "Trình lần đầu"}</Badge>
               </div>
               <h1 className="mt-2 text-lg font-bold text-slate-900">{form.content.docTitle}</h1>
               <p className="text-sm text-slate-500">
@@ -144,7 +144,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
           </div>
           {form.status === "DRAFT" && (
             <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              Kiểm tra bản xem trước bên dưới rồi bấm <b>In phiếu</b>. Sau khi xác nhận đã in, nội dung phiếu được khóa, hồ sơ được ghi nhận {form.resubmitNo ? `trình lại lần ${form.resubmitNo}` : "trình ký lần đầu"}, và bạn được in lại cho tới khi hồ sơ chuyển sang Ban kiểm soát.
+              Kiểm tra bản xem trước bên dưới rồi bấm <b>In phiếu</b>. Sau khi xác nhận đã in, nội dung phiếu được khóa, hồ sơ được ghi nhận {form.resubmitNo ? `trình lần ${form.resubmitNo + 1}` : "trình ký lần đầu"}, và bạn được in lại cho tới khi hồ sơ chuyển sang Ban kiểm soát.
             </p>
           )}
           {form.status === "PRINTED" && state.bksReturned && state.canResubmit && (
@@ -185,7 +185,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
               {versions.map((v) => (
                 <tr key={v.id} className={v.id === id ? "bg-blue-50/50" : ""}>
                   <td className="td"><Link className="font-medium text-brand-600 hover:underline" href={`/forms/${v.id}`}>{v.code}</Link></td>
-                  <td className="td">{v.resubmitNo ? `Trình lại lần ${v.resubmitNo}` : "Lần đầu"}</td>
+                  <td className="td">{v.resubmitNo ? `Trình lần ${v.resubmitNo + 1}` : "Lần đầu"}</td>
                   <td className="td">{v.status === "DRAFT" ? <Badge tone="orange">Đang soạn</Badge> : <Badge tone="green">Đã in ({v.printCount})</Badge>}</td>
                   <td className="td">{fmtDateTime(v.printedAt) || "—"}</td>
                 </tr>
@@ -204,7 +204,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
       >
         <p className="text-sm text-slate-700">
           {form.status === "DRAFT"
-            ? <>Phiếu đã được in ra giấy thành công? Khi xác nhận, nội dung phiếu sẽ được <b>khóa và lưu</b> làm dữ liệu thống kê, hồ sơ được ghi nhận <b>{form.resubmitNo ? `trình lại lần ${form.resubmitNo}` : "trình ký lần đầu"}</b>.</>
+            ? <>Phiếu đã được in ra giấy thành công? Khi xác nhận, nội dung phiếu sẽ được <b>khóa và lưu</b> làm dữ liệu thống kê, hồ sơ được ghi nhận <b>{form.resubmitNo ? `trình lần ${form.resubmitNo + 1}` : "trình ký lần đầu"}</b>.</>
             : <>Ghi nhận một lần <b>in lại</b> phiếu {form.code}?</>}
         </p>
       </Modal>
@@ -216,8 +216,8 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
         footer={<><Button variant="secondary" onClick={() => setResubmitOpen(false)}>Hủy</Button><Button variant="warning" loading={busy} disabled={reason.trim().length < 5} onClick={resubmit}>Tạo phiếu trình lại</Button></>}
       >
         <div className="space-y-3">
-          <Field label="Trình ký lại - lần" hint="Hệ thống tự tính theo số lần hồ sơ đã trình">
-            <div className="input bg-slate-50 font-semibold">Lần {state.nextResubmitNo}</div>
+          <Field label="Trình lần" hint="Hệ thống tự tính theo số lần hồ sơ đã trình (lần đầu là lần 1)">
+            <div className="input bg-slate-50 font-semibold">Lần {state.nextResubmitNo + 1}</div>
           </Field>
           <Field label="Lý do trình ký lại" required hint="Tối thiểu 5 ký tự. Nội dung được in lên phiếu và lưu để thống kê.">
             <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />

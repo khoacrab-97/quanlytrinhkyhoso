@@ -225,7 +225,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
               <label className="flex items-center gap-2"><input type="radio" checked={mode === "existing"} onChange={() => setMode("existing")} /> Hồ sơ đã có trên hệ thống</label>
             </div>
             {mode === "existing" ? (
-              <Field label="Chọn hồ sơ" required hint={selected ? (selected.submissionCount ? `Hồ sơ đã trình ${selected.submissionCount} lần → phiếu này là TRÌNH LẠI lần ${selected.submissionCount}` : "Hồ sơ chưa trình → phiếu trình lần đầu") : undefined}>
+              <Field label="Chọn hồ sơ" required hint={selected ? (selected.submissionCount ? `Hồ sơ đã trình ${selected.submissionCount} lần → phiếu này là TRÌNH LẦN ${selected.submissionCount + 1}` : "Hồ sơ chưa trình → phiếu trình lần đầu") : undefined}>
                 <Select value={documentId} onChange={(e) => setDocumentId(e.target.value)} placeholder="— Chọn hồ sơ —" options={openDocs.map((d) => ({ value: d.id, label: `${d.code} · ${d.title} (${d.status.name})` }))} />
               </Field>
             ) : (

@@ -106,7 +106,7 @@ export default function TrackingPage() {
                       </td>
                       <td className="td">{r.department.name}</td>
                       <td className="td whitespace-nowrap">
-                        {r.submissionCount ? (r.submissionCount === 1 ? "Lần đầu" : <Badge tone="red">In ký lại lần {r.submissionCount - 1}</Badge>) : "—"}
+                        {r.submissionCount ? (r.submissionCount === 1 ? "Lần đầu" : <Badge tone="red">Trình lần {r.submissionCount}</Badge>) : "—"}
                         {r.returnCount > 0 && <p className="text-xs text-red-600">BKS trả {r.returnCount} lần</p>}
                       </td>
                       {STAGES.map((s) => <td key={s.code} className="td text-sm"><StampCell s={r.stages[s.code]} verb={stageHead(s.done).verb} /></td>)}

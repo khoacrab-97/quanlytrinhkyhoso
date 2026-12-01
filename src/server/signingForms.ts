@@ -70,7 +70,7 @@ const CLOSED = ["APPROVED", "COMPLETED", "CANCELLED"];
 
 function requireReason(resubmitNo: number, reason: string | null | undefined) {
   if (resubmitNo > 0 && (!reason || reason.trim().length < 5)) {
-    throw new AppErrorLite(400, `Đây là lần trình ký lại lần ${resubmitNo}: bắt buộc nhập lý do trình lại (tối thiểu 5 ký tự)`);
+    throw new AppErrorLite(400, `Đây là phiếu trình lần ${resubmitNo + 1}: bắt buộc nhập lý do trình lại (tối thiểu 5 ký tự)`);
   }
 }
 
@@ -271,7 +271,7 @@ export async function confirmPrint(user: CurrentUser, id: string, ip?: string | 
   const resubmitNo = form.document.submissionCount;
   requireReason(resubmitNo, form.resubmitReason);
   const content = form.content as FormContent;
-  const note = resubmitNo > 0 ? `Phiếu ${form.code} - Trình ký lại lần ${resubmitNo}. Lý do: ${form.resubmitReason}` : `Phiếu ${form.code} - Trình ký lần đầu`;
+  const note = resubmitNo > 0 ? `Phiếu ${form.code} - Trình lần ${resubmitNo + 1}. Lý do: ${form.resubmitReason}` : `Phiếu ${form.code} - Trình ký lần đầu`;
 
   await performAction(
     form.documentId,

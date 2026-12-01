@@ -298,7 +298,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
       </div>
 
       {/* Các mốc sau khi in phiếu: chức danh + trạng thái màu (cùng cách hiển thị với timeline) */}
-      <Card className="mb-4" title="Giai đoạn trình ký" subtitle={doc.submissionCount ? `Lần nộp ${doc.submissionCount}${doc.submissionCount > 1 ? ` (in ký lại lần ${doc.submissionCount - 1})` : ""} · thời điểm = lúc người lập bấm xác nhận` : "Chưa in phiếu"}>
+      <Card className="mb-4" title="Giai đoạn trình ký" subtitle={doc.submissionCount ? `Trình lần ${doc.submissionCount}${doc.submissionCount > 1 ? " (trình ký lại)" : ""} · thời điểm = lúc người lập bấm xác nhận` : "Chưa in phiếu"}>
         <ol className="grid gap-2 md:grid-cols-5">
           {stageCards.map((c, i) => {
             const tone = c.mark?.color === MARK_COLOR.red ? "red" : c.mark?.color === MARK_COLOR.yellow ? "yellow" : c.mark ? "done" : "none";
@@ -414,7 +414,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
                     <tbody>
                       {doc.submissions.map((s: Any) => (
                         <tr key={s.id}>
-                          <td className="td font-semibold">{s.round === 1 ? "Lần đầu" : `In ký lại lần ${s.round - 1}`}</td>
+                          <td className="td font-semibold">{s.round === 1 ? "Lần đầu" : `Trình lần ${s.round}`}</td>
                           <td className="td whitespace-nowrap">{fmtDateTime(s.submittedAt)}</td>
                           <td className="td">{s.submittedBy.fullName}</td>
                           <td className="td">

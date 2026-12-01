@@ -208,12 +208,13 @@ export async function performAction(documentId: string, input: ActionInput, acto
       }
 
       // Thẩm quyền: Phụ trách liên quan / Quản lý phòng ban / Ban kiểm soát xác nhận giai đoạn của mình
-      let byPreparer = false; // người lập xác nhận thay (chế độ người lập tự xác nhận)
+      let byPreparer = false; // người lập xác nhận / trả về thay (chế độ người lập tự xác nhận)
       if (input.action === "advance" || input.action === "return") {
         const approver = await loadApprover(tx, actor.id);
         const prep = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true } });
         const ad = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerId: doc.preparerId };
-        byPreparer = input.action === "advance" && canConfirm(approver, ad) && !canConfirm({ ...approver, preparerConfirm: false }, ad);
+        const allowed = input.action === "advance" ? canConfirm : canReturn;
+        byPreparer = allowed(approver, ad) && !allowed({ ...approver, preparerStages: [] }, ad);
         if (input.action === "advance" && !canConfirm(approver, ad)) {
           throw new AppErrorLite(403, `Chỉ ${WAITING_FOR[doc.status.code] ?? "người có thẩm quyền"} được xác nhận giai đoạn này`);
         }
@@ -364,7 +365,7 @@ export async function performAction(documentId: string, input: ActionInput, acto
           await addActivity(tx, {
             documentId: doc.id, type: "RETURN", actorId: actor.id, departmentId: doc.departmentId,
             handlerName: ret.returnedByName, statusId: newStatus.id, at,
-            content: [summary, input.requirement].filter(Boolean).join(". "), meta: { returnId: ret.id, stage: STATUS.BKS_RETURNED, round: doc.submissionCount },
+            content: [summary, byPreparer ? "Người lập ghi nhận thay" : null, input.requirement].filter(Boolean).join(". "), meta: { returnId: ret.id, stage: STATUS.BKS_RETURNED, round: doc.submissionCount },
           });
           await notify(tx, {
             userIds: [doc.preparerId, responsibleId, doc.submitterId], type: "RETURN",
