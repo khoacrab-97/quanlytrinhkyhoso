@@ -1,27 +1,29 @@
 "use client";
 // Danh mục quản lý: Công trình/dự án, Loại hồ sơ, CĐT/NCC/thầu phụ, Nhóm lỗi, Nguyên nhân trả hồ sơ.
-// Quản trị viên: toàn quyền. Người được ủy quyền: thấy, thêm mới các danh mục được giao; sửa/xóa mục do chính mình thêm.
+// Mọi tài khoản đều xem được. Quản trị viên: toàn quyền. Người được ủy quyền: thêm mới các danh mục được giao; sửa/xóa mục do chính mình thêm.
+// Tab Thành viên: chỉ xem (lấy từ Người dùng).
 // Phòng ban, Khối, Trạng thái, Trường mở rộng nằm ở Quản trị hệ thống.
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useCan, useMe } from "@/components/AppShell";
 import { CatalogTable } from "@/components/CatalogManager";
+import { MembersCatalog } from "@/components/Members";
 import { DELEGABLE_CATALOGS } from "@/lib/constants";
-import { ErrorBox, PageHeader, Tabs } from "@/components/ui";
+import { PageHeader, Tabs } from "@/components/ui";
 
 function CatalogsInner() {
   const sp = useSearchParams();
   const router = useRouter();
   const me = useMe();
   const isAdmin = useCan()("catalog.manage");
-  const tabs = Object.entries(DELEGABLE_CATALOGS).filter(([k]) => isAdmin || me.catalogGrants.includes(k));
-  const entity = tabs.some(([k]) => k === sp.get("tab")) ? sp.get("tab")! : tabs[0]?.[0];
-  if (!entity) return <ErrorBox error="Bạn chưa được ủy quyền danh mục nào" />;
+  const tabs = [...Object.entries(DELEGABLE_CATALOGS), ["members", "Thành viên"]];
+  const entity = tabs.some(([k]) => k === sp.get("tab")) ? sp.get("tab")! : tabs[0][0];
+  const canAdd = (k: string) => isAdmin || me.catalogGrants.includes(k);
   return (
     <div>
-      <PageHeader title="Danh mục quản lý" subtitle={isAdmin ? "Dữ liệu dùng chung, liên kết với toàn bộ các module — tránh nhập lặp lại" : "Bạn được ủy quyền thêm mới các danh mục dưới đây, và sửa / xóa được các mục do chính bạn thêm (xem cột Được thêm bởi)."} />
+      <PageHeader title="Danh mục quản lý" subtitle={isAdmin ? "Dữ liệu dùng chung, liên kết với toàn bộ các module — tránh nhập lặp lại" : me.catalogGrants.length ? "Bạn được ủy quyền thêm mới một số danh mục (có nút Thêm mới), và sửa / xóa được các mục do chính bạn thêm (xem cột Được thêm bởi)." : "Dữ liệu dùng chung (chỉ xem). Cần thêm mới thì liên hệ Quản trị viên để được ủy quyền."} />
       <Tabs value={entity} onChange={(t) => router.replace(`/catalogs?tab=${t}`)} tabs={tabs.map(([value, label]) => ({ value, label }))} />
-      <CatalogTable key={entity} entity={entity} canEdit={isAdmin} />
+      {entity === "members" ? <MembersCatalog /> : <CatalogTable key={entity} entity={entity} canEdit={isAdmin} canAdd={canAdd(entity)} />}
     </div>
   );
 }

@@ -184,9 +184,10 @@ function CatalogEditor({ entity, row, initial, onClose, onSaved }: { entity: str
 }
 
 /** canEdit = true: Quản trị viên sửa / ngừng dùng / xóa mọi mục. Người được ủy quyền chỉ sửa / xóa mục do chính mình thêm */
-export function CatalogTable({ entity, canEdit }: { entity: string; canEdit: boolean }) {
+/** canEdit: toàn quyền (Quản trị viên); canAdd: được thêm mới (mặc định = canEdit hoặc người được ủy quyền) */
+export function CatalogTable({ entity, canEdit, canAdd = true }: { entity: string; canEdit: boolean; canAdd?: boolean }) {
   const me = useMe();
-  const editable = (r: Any) => canEdit || (!!r.createdById && r.createdById === me.id);
+  const editable = (r: Any) => canEdit || (canAdd && !!r.createdById && r.createdById === me.id);
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
   const [q, setQ] = useState("");
@@ -230,7 +231,7 @@ export function CatalogTable({ entity, canEdit }: { entity: string; canEdit: boo
         actions={
           <>
             <input className="input w-56 py-1.5" placeholder="Tìm kiếm..." value={q} onChange={(e) => setQ(e.target.value)} />
-            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setEditing(null)}>Thêm mới</Button>
+            {canAdd && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setEditing(null)}>Thêm mới</Button>}
           </>
         }
       >

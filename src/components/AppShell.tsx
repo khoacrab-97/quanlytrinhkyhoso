@@ -73,7 +73,7 @@ const NAV: { href: string; label: string; icon: ReactNode; perm?: Permission }[]
   { href: "/returns", label: "BKS trả về", icon: <Undo2 className="h-4.5 w-4.5" /> },
   { href: "/errors", label: "Quản lý lỗi", icon: <ShieldAlert className="h-4.5 w-4.5" /> },
   { href: "/reports", label: "Báo cáo thống kê", icon: <BarChart3 className="h-4.5 w-4.5" />, perm: "report.view" },
-  { href: "/catalogs", label: "Danh mục", icon: <FolderCog className="h-4.5 w-4.5" />, perm: "catalog.manage" },
+  { href: "/catalogs", label: "Danh mục", icon: <FolderCog className="h-4.5 w-4.5" /> },
   { href: "/admin", label: "Quản trị hệ thống", icon: <Settings className="h-4.5 w-4.5" />, perm: "user.manage" },
 ];
 
@@ -207,8 +207,8 @@ export function AppShell({ user, children }: { user: ShellUser; children: ReactN
   // Nhân viên: chỉ Phiếu trình ký, Theo dõi, Quản lý hồ sơ, BKS trả về, Quản lý lỗi.
   // Ban kiểm soát không tham gia lập Phiếu trình ký.
   const hidden = new Set<string>(isPlainStaff(user) ? ["/", "/reports"] : user.approvalRole === "BKS" ? ["/forms"] : []);
-  // Danh mục: Quản trị viên, hoặc người được ủy quyền thêm mới ít nhất một danh mục
-  const nav = NAV.filter((n) => !hidden.has(n.href) && (!n.perm || can(user.role, n.perm) || (n.href === "/catalogs" && user.catalogGrants.length > 0)));
+  // Danh mục: mọi tài khoản đều xem được; chỉ Quản trị viên / người được ủy quyền mới thêm mới
+  const nav = NAV.filter((n) => !hidden.has(n.href) && (!n.perm || can(user.role, n.perm)));
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   // Mở thẳng trang bị ẩn (vd sau đăng nhập vào Tổng quan) -> chuyển sang mục đầu tiên được thấy
   const blocked = (pathname === "/" && hidden.has("/")) || (hidden.has("/reports") && pathname.startsWith("/reports")) || (hidden.has("/forms") && (pathname === "/forms" || pathname === "/forms/new"));

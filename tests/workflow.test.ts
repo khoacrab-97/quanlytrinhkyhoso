@@ -120,7 +120,9 @@ describe("Luồng 4 giai đoạn, Ban kiểm soát trả nhiều lần", () => {
   test("xác nhận vượt giai đoạn: các giai đoạn bỏ qua có mốc cùng thời điểm", async () => {
     const d = await load();
     const round2 = d.activities.filter((a) => a.startedAt >= d.lastSubmittedAt!).map((a) => a.status?.code);
-    assert.deepEqual(round2.filter(Boolean), ["STAGE_CHECK", "STAGE_MANAGER", "STAGE_BKS"]);
+    // Các mốc cùng thời điểm: so theo thứ tự giai đoạn (CSDL không bảo đảm thứ tự trả về)
+    const order = ["STAGE_CHECK", "STAGE_MANAGER", "STAGE_BKS"];
+    assert.deepEqual((round2.filter(Boolean) as string[]).sort((a, b) => order.indexOf(a) - order.indexOf(b)), order);
   });
 
   test("BKS trả lần 2, in ký lại lần 3, BKS kiểm duyệt, chờ TGĐ ký, TGĐ đã ký", async () => {

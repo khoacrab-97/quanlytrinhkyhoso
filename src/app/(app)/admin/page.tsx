@@ -6,6 +6,7 @@ import { fmtDateTime } from "@/lib/dates";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { DELEGABLE_CATALOGS } from "@/lib/constants";
 import { CatalogTable, DEFS } from "@/components/CatalogManager";
+import { compareMembers, DeptTabs, deptsWithMembers, MemberRoleBadge } from "@/components/Members";
 import { useCan, useMe } from "@/components/AppShell";
 import { Badge, Button, Card, ErrorBox, Field, Modal, PageHeader, Pagination, Select, Spinner, Tabs, useConfirm, useToast } from "@/components/ui";
 
@@ -102,7 +103,11 @@ function Users() {
   const toast = useToast();
   const me = useMe();
   const { confirm, dialog } = useConfirm();
-  const { data, error, mutate, rows, search } = useUserRows();
+  const { data, error, mutate, rows: all, search } = useUserRows();
+  const { data: lk } = useLookups();
+  const [dept, setDept] = useState("");
+  // Lọc theo phòng ban; xếp Quản lý phòng ban → Phụ trách liên quan → Nhân viên, rồi theo tên
+  const rows = all.filter((u) => !dept || u.departmentId === dept).sort(compareMembers);
   const [editing, setEditing] = useState<Any | null | false>(false);
   const remove = async (u: Any) => {
     const ok = await confirm("Xóa người dùng", <>Xóa <b>{u.fullName}</b> ({u.username}) khỏi hệ thống? Tài khoản không đăng nhập được nữa và không còn trong danh sách chọn. Hồ sơ, lịch sử đã phát sinh vẫn giữ tên người này.</>, { danger: true });
@@ -117,6 +122,7 @@ function Users() {
   };
   return (
     <Card title="Người dùng" subtitle="Danh mục nhân sự đồng thời là tài khoản đăng nhập" bodyClass="p-0" actions={<>{search}<Button icon={<Plus className="h-4 w-4" />} onClick={() => setEditing(null)}>Thêm người dùng</Button></>}>
+      <DeptTabs value={dept} onChange={setDept} depts={deptsWithMembers(data ?? [], lk?.departments ?? [])} />
       <ErrorBox error={error} />
       {!data ? <Spinner /> : (
         <div className="scroll-thin overflow-x-auto">
@@ -128,7 +134,7 @@ function Users() {
                   <td className="td font-mono text-xs">{u.username}</td>
                   <td className="td font-medium">{u.fullName}<p className="text-xs font-normal text-slate-400">{u.position}</p></td>
                   <td className="td">{u.department?.name}{u.division && <p className="text-xs text-slate-400">{u.division.name}</p>}</td>
-                  <td className="td">{u.role === "ADMIN" ? <Badge tone="red">Quản trị viên</Badge> : u.isDeptManager ? <Badge tone="violet">Quản lý phòng ban</Badge> : u.isRelatedPerson ? <Badge tone="blue">Phụ trách liên quan</Badge> : <span className="text-sm">Nhân viên</span>}</td>
+                  <td className="td"><MemberRoleBadge u={u} /></td>
                   <td className="td text-xs">{u.email}</td>
                   <td className="td text-xs">{u.phone}</td>
                   <td className="td">{u._count.preparedDocuments}</td>
