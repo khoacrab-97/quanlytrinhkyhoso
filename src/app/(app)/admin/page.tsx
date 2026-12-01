@@ -106,8 +106,10 @@ function Users() {
   const { data, error, mutate, rows: all, search } = useUserRows();
   const { data: lk } = useLookups();
   const [dept, setDept] = useState("");
-  // Lọc theo phòng ban; xếp Quản lý phòng ban → Phụ trách liên quan → Nhân viên, rồi theo tên
-  const rows = all.filter((u) => !dept || u.departmentId === dept).sort(compareMembers);
+  // Lọc theo phòng ban; tab Tất cả xếp theo Phòng trước. Trong phòng: Quản lý phòng ban → Phụ trách liên quan → Nhân viên, rồi theo tên
+  const rows = all
+    .filter((u) => !dept || u.departmentId === dept)
+    .sort((a, b) => (dept ? 0 : (a.department?.name ?? "~").localeCompare(b.department?.name ?? "~", "vi")) || compareMembers(a, b));
   const [editing, setEditing] = useState<Any | null | false>(false);
   const remove = async (u: Any) => {
     const ok = await confirm("Xóa người dùng", <>Xóa <b>{u.fullName}</b> ({u.username}) khỏi hệ thống? Tài khoản không đăng nhập được nữa và không còn trong danh sách chọn. Hồ sơ, lịch sử đã phát sinh vẫn giữ tên người này.</>, { danger: true });
