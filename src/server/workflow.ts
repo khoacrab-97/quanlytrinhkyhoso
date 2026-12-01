@@ -58,6 +58,8 @@ export const actionSchema = z.discriminatedUnion("action", [
     note: z.string().min(1, "Nhập lý do đổi trạng thái").max(2000),
   }),
   z.object({ action: z.literal("note"), at: optDate, note: z.string().min(1).max(4000) }),
+  /** Quản trị viên hoàn lùi hồ sơ về giai đoạn trình ký trước đó */
+  z.object({ action: z.literal("step_back"), at: optDate, note: z.string().min(1, "Nhập lý do hoàn lùi").max(2000) }),
 ]);
 export type ActionInput = z.infer<typeof actionSchema>;
 
@@ -69,6 +71,16 @@ export const ALLOWED: Record<string, StatusCategory[]> = {
   cancel: ["DRAFT", "SUBMITTED", "REVIEWING", "RETURNED", "REVISING", "APPROVED"],
   change_status: ["DRAFT", "SUBMITTED", "REVIEWING", "RETURNED", "REVISING", "APPROVED", "COMPLETED", "CANCELLED"],
   note: ["DRAFT", "SUBMITTED", "REVIEWING", "RETURNED", "REVISING", "APPROVED", "COMPLETED", "CANCELLED"],
+  step_back: ["SUBMITTED", "REVIEWING", "RETURNED", "APPROVED", "COMPLETED"],
+};
+
+/** Hoàn lùi: giai đoạn trước của từng trạng thái (BKS trả về -> quay lại Ban kiểm soát, bỏ lần trả) */
+const STEP_BACK_TO: Record<string, string> = {
+  [STATUS.STAGE_MANAGER]: STATUS.STAGE_CHECK,
+  [STATUS.STAGE_BKS]: STATUS.STAGE_MANAGER,
+  [STATUS.STAGE_CEO]: STATUS.STAGE_BKS,
+  [STATUS.CEO_SIGNED]: STATUS.STAGE_CEO,
+  [STATUS.BKS_RETURNED]: STATUS.STAGE_BKS,
 };
 
 /** Thao tác có hợp lệ với trạng thái hiện tại không. Chỉ Ban kiểm soát được trả hồ sơ. */
@@ -76,6 +88,7 @@ function actionFits(action: string, status: { category: StatusCategory; code: st
   if (!ALLOWED[action]?.includes(status.category)) return false;
   if (action === "return") return status.code === STATUS.STAGE_BKS;
   if (action === "advance") return stageIndex(status.code) >= 0 && status.code !== STATUS.CEO_SIGNED;
+  if (action === "step_back") return !!STEP_BACK_TO[status.code];
   return true;
 }
 
@@ -189,6 +202,7 @@ export async function performAction(documentId: string, input: ActionInput, acto
           ? "Chỉ ghi nhận trả về khi hồ sơ đang ở giai đoạn Ban kiểm soát"
           : `Không thể thực hiện thao tác này khi hồ sơ đang ở trạng thái "${doc.status.name}"`);
       }
+      if (input.action === "step_back" && actor.role !== "ADMIN") throw new AppErrorLite(403, "Chỉ Quản trị viên được hoàn lùi bước trình ký");
       if (input.action === "change_status" && !["ADMIN", "MANAGER"].includes(actor.role)) {
         throw new AppErrorLite(403, "Chỉ Quản trị viên / Quản lý được đổi trạng thái ngoài luồng chuẩn");
       }
@@ -251,16 +265,21 @@ export async function performAction(documentId: string, input: ActionInput, acto
             handlerName: STAGES[0].label, statusId: newStatus.id, at,
             content: [summary, input.note].filter(Boolean).join(". "), meta: { stage: STATUS.STAGE_CHECK, round },
           });
-          // Người lập là Phụ trách liên quan: không cần ký ô Phụ trách liên quan, chuyển thẳng Quản lý phòng ban
-          const preparer = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { isRelatedPerson: true } });
-          if (preparer?.isRelatedPerson) {
+          // Bỏ qua bước Phụ trách liên quan, chuyển thẳng Quản lý phòng ban khi:
+          // - người lập là Phụ trách liên quan (không cần ký ô Phụ trách liên quan), hoặc
+          // - phòng ban (khối của người lập) không có ai giữ vai trò Phụ trách liên quan
+          const preparer = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { isRelatedPerson: true, divisionId: true } });
+          const noRelated = !preparer?.isRelatedPerson
+            && (await tx.user.count({ where: approverUserWhere({ statusCode: STATUS.STAGE_CHECK, departmentId: doc.departmentId, preparerDivisionId: preparer?.divisionId ?? null })! })) === 0;
+          if (preparer?.isRelatedPerson || noRelated) {
+            const why = noRelated ? "phòng ban không có Phụ trách liên quan" : "người lập là Phụ trách liên quan";
             newStatus = await statusByCode(tx, STATUS.STAGE_MANAGER);
             await addActivity(tx, {
               documentId: doc.id, type: "FORWARD", actorId: actor.id, departmentId: doc.departmentId,
               handlerName: STAGES[1].done, statusId: newStatus.id, at,
-              content: `${STAGES[1].done} (người lập là Phụ trách liên quan)`, meta: { stage: STATUS.STAGE_MANAGER, round },
+              content: `${STAGES[1].done} (${why})`, meta: { stage: STATUS.STAGE_MANAGER, round },
             });
-            summary += ` → ${STAGES[1].label} (người lập là Phụ trách liên quan)`;
+            summary += ` → ${STAGES[1].label} (${why})`;
             docUpdate.currentHolderNote = STAGES[1].label;
           }
           break;
@@ -376,6 +395,29 @@ export async function performAction(documentId: string, input: ActionInput, acto
           if (s.category === "CANCELLED") docUpdate.cancelledAt = at;
           summary = `Đổi trạng thái "${doc.status.name}" → "${s.name}"`;
           await addActivity(tx, { documentId: doc.id, type: "STATUS_CHANGE", actorId: actor.id, departmentId: actor.departmentId, statusId: s.id, at, content: `${summary}. Lý do: ${input.note}`, instant: true });
+          break;
+        }
+
+        case "step_back": {
+          const targetCode = STEP_BACK_TO[doc.status.code];
+          if (doc.status.code === STATUS.BKS_RETURNED) {
+            // Bỏ lần Ban kiểm soát trả gần nhất (kèm lỗi đã ghi nhận); lần trình đó trở lại đang chờ
+            const ret = await tx.documentReturn.findFirst({ where: { documentId: doc.id }, orderBy: { returnedAt: "desc" } });
+            if (ret) {
+              if (ret.submissionId) await tx.documentSubmission.update({ where: { id: ret.submissionId }, data: { result: "PENDING", resultAt: null } });
+              await tx.documentReturn.delete({ where: { id: ret.id } });
+              docUpdate.returnCount = Math.max(0, doc.returnCount - 1);
+            }
+          }
+          if (doc.status.code === STATUS.CEO_SIGNED) {
+            // Bỏ mốc TGĐ đã ký: lần trình hiện tại trở lại đang chờ
+            await tx.documentSubmission.updateMany({ where: { documentId: doc.id, round: doc.submissionCount, result: "APPROVED" }, data: { result: "PENDING", resultAt: null } });
+            Object.assign(docUpdate, { approvedAt: null, completedAt: null });
+          }
+          newStatus = await statusByCode(tx, targetCode);
+          Object.assign(docUpdate, { currentHolderId: null, currentDepartmentId: doc.departmentId, currentHolderNote: STAGES[stageIndex(targetCode)].label });
+          summary = `Quản trị viên hoàn lùi bước: "${doc.status.name}" → "${newStatus.name}"`;
+          await addActivity(tx, { documentId: doc.id, type: "STATUS_CHANGE", actorId: actor.id, departmentId: actor.departmentId, statusId: newStatus.id, at, content: `${summary}. Lý do: ${input.note}`, instant: true });
           break;
         }
 

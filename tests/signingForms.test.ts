@@ -25,6 +25,8 @@ before(async () => {
   // Dự án riêng của file test (các file test chạy song song), xóa sau khi chạy
   const [t, p, d] = await Promise.all([prisma.documentType.findFirstOrThrow(), prisma.project.upsert({ where: { code: "TEST-SF" }, update: {}, create: { code: "TEST-SF", name: "Công trình test phiếu" } }), prisma.department.findFirstOrThrow()]);
   newDoc = { typeId: t.id, projectId: p.id, departmentId: d.id, contractorId: null, recipientId: null, preparerId: null, docNumber: null };
+  // Phòng ban có Phụ trách liên quan thì hồ sơ in nộp dừng ở bước Phụ trách liên quan
+  await prisma.user.upsert({ where: { username: "test.sf.ptlq" }, update: { departmentId: d.id, isRelatedPerson: true, active: true }, create: { username: "test.sf.ptlq", fullName: "Test PTLQ", passwordHash: "x", departmentId: d.id, isRelatedPerson: true } });
   const f = await createForm({ documentId: null, newDocument: newDoc, content, reason: null }, me);
   formId = f.id;
   docId = f.documentId;
@@ -34,6 +36,7 @@ before(async () => {
 after(async () => {
   await prisma.document.delete({ where: { id: docId } }).catch(() => {});
   await prisma.project.deleteMany({ where: { code: "TEST-SF", documents: { none: {} } } });
+  await prisma.user.deleteMany({ where: { username: "test.sf.ptlq" } });
   await prisma.$disconnect();
 });
 

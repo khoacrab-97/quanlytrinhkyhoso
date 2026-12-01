@@ -12,7 +12,11 @@ export const ACTION_META: Record<string, { label: string; variant: "primary" | "
   cancel: { label: "Hủy hồ sơ", variant: "danger", desc: "Hủy hồ sơ. Lịch sử vẫn được giữ nguyên." },
   change_status: { label: "Đổi trạng thái", variant: "secondary", desc: "Đổi trạng thái ngoài luồng chuẩn (chỉ Quản lý/Quản trị). Bắt buộc ghi lý do." },
   note: { label: "Thêm ghi chú", variant: "secondary", desc: "Ghi chú vào lịch sử của hồ sơ." },
+  step_back: { label: "Hoàn lùi bước", variant: "warning", desc: "Quản trị viên đưa hồ sơ về giai đoạn trình ký trước đó (vd xác nhận nhầm). Hồ sơ BKS trả về thì quay lại Ban kiểm soát và bỏ lần trả đó. Bắt buộc ghi lý do, lưu vào lịch sử hồ sơ." },
 };
+
+/** Giai đoạn hồ sơ sẽ quay về khi hoàn lùi */
+const STEP_BACK_TO: Record<string, string> = { STAGE_MANAGER: "STAGE_CHECK", STAGE_BKS: "STAGE_MANAGER", STAGE_CEO: "STAGE_BKS", CEO_SIGNED: "STAGE_CEO", BKS_RETURNED: "STAGE_BKS" };
 
 export type ActionDoc = { id: string; code?: string; title?: string; status: { code: string; name?: string } };
 
@@ -76,13 +80,19 @@ export function ActionDialog({ action, doc, onClose, onDone }: { action: string 
           </Field>
         )}
 
+        {action === "step_back" && STEP_BACK_TO[doc.status.code] && (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm md:col-span-2">
+            Quay về: <b>{STAGES[stageIndex(STEP_BACK_TO[doc.status.code])]?.label}</b>
+          </p>
+        )}
+
         {action === "change_status" && (
           <Field label="Trạng thái mới" required><Select value={f.statusId ?? ""} onChange={(e) => set("statusId", e.target.value)} placeholder="— Chọn —" options={lk.statuses.map((s) => ({ value: s.id, label: s.name }))} /></Field>
         )}
 
         <Field
-          label={action === "return" ? "Nội dung lỗi / yêu cầu sửa" : action === "cancel" || action === "change_status" ? "Lý do" : action === "note" ? "Nội dung ghi chú" : "Ghi chú"}
-          required={["return", "cancel", "change_status", "note"].includes(action)}
+          label={action === "return" ? "Nội dung lỗi / yêu cầu sửa" : action === "cancel" || action === "change_status" || action === "step_back" ? "Lý do" : action === "note" ? "Nội dung ghi chú" : "Ghi chú"}
+          required={["return", "cancel", "change_status", "note", "step_back"].includes(action)}
           className="md:col-span-2"
         >
           <textarea className="input" rows={action === "return" ? 3 : 2} value={f.note ?? ""} onChange={(e) => set("note", e.target.value)} />

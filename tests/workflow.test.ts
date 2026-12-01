@@ -28,11 +28,14 @@ before(async () => {
     { isSample: true },
   );
   docId = doc.id;
+  // Phòng ban có Phụ trách liên quan thì hồ sơ in nộp dừng ở bước Phụ trách liên quan
+  await prisma.user.upsert({ where: { username: "test.wf.ptlq" }, update: { departmentId: dept.id, isRelatedPerson: true, active: true }, create: { username: "test.wf.ptlq", fullName: "Test PTLQ", passwordHash: "x", departmentId: dept.id, isRelatedPerson: true } });
 });
 
 after(async () => {
   await prisma.document.delete({ where: { id: docId } }).catch(() => {});
   await prisma.project.deleteMany({ where: { code: "TEST-CT", documents: { none: {} } } });
+  await prisma.user.deleteMany({ where: { username: "test.wf.ptlq" } });
   await prisma.$disconnect();
 });
 
@@ -157,6 +160,58 @@ describe("Luồng 4 giai đoạn, Ban kiểm soát trả nhiều lần", () => {
     assert.equal(k.resubmissions, 2);
     assert.equal(k.completed, 1);
     assert.equal(k.completionRate, 100);
+  });
+
+  test("Quản trị viên hoàn lùi bước: từ TGĐ đã ký lùi dần về đầu; BKS trả về lùi lại Ban kiểm soát", async () => {
+    const back = (a: Actor = actor) => performAction(docId, { action: "step_back", note: "Xác nhận nhầm" }, a);
+    const code = async () => (await load()).status.code;
+    await assert.rejects(() => back({ ...actor, role: "MANAGER" }), /Chỉ Quản trị viên/);
+
+    await back();
+    let d = await load();
+    assert.equal(d.status.code, "STAGE_CEO");
+    assert.equal(d.approvedAt, null);
+    assert.equal(d.completedAt, null);
+    assert.equal(d.submissions.at(-1)?.result, "PENDING", "lần trình hiện tại trở lại đang chờ");
+    await back();
+    assert.equal(await code(), "STAGE_BKS");
+    await back();
+    assert.equal(await code(), "STAGE_MANAGER");
+    await back();
+    assert.equal(await code(), "STAGE_CHECK");
+    await assert.rejects(() => back(), /Không thể thực hiện/, "giai đoạn đầu không lùi được nữa");
+
+    // BKS trả về -> hoàn lùi: quay lại Ban kiểm soát, bỏ lần trả vừa ghi
+    await performAction(docId, { action: "advance", stage: "STAGE_BKS" }, actor);
+    const cat = await prisma.errorCategory.findFirstOrThrow({ where: { code: "ND" } });
+    await performAction(docId, { action: "return", requirement: "Trả nhầm", errors: [{ categoryId: cat.id, customReason: "Trả nhầm" }] }, actor);
+    const before = await load();
+    assert.equal(before.status.code, "BKS_RETURNED");
+    await back();
+    d = await load();
+    assert.equal(d.status.code, "STAGE_BKS");
+    assert.equal(d.returnCount, before.returnCount - 1);
+    assert.equal(d.returns.length, before.returns.length - 1, "lần trả nhầm đã được bỏ");
+    assert.equal(d.submissions.at(-1)?.result, "PENDING");
+  });
+
+  test("phòng ban không có Phụ trách liên quan: in nộp chuyển thẳng Quản lý phòng ban", async () => {
+    const dept = await prisma.department.create({ data: { code: "TEST-NOPTLQ", name: "Phòng test không có PTLQ" } });
+    const src = await prisma.document.findUniqueOrThrow({ where: { id: docId } });
+    const doc = await createDocument(
+      { docNumber: null, title: "Hồ sơ phòng không có PTLQ", typeId: src.typeId, projectId: src.projectId, contractorId: null, departmentId: dept.id, preparerId: actor.id, submitterId: null, recipientId: null, preparedDate: day(1), priority: 2, notes: null, customFields: null },
+      actor,
+      { isSample: true },
+    );
+    try {
+      const r = await performAction(doc.id, { action: "submit" }, actor);
+      const d = await prisma.document.findUniqueOrThrow({ where: { id: doc.id }, include: { status: true } });
+      assert.equal(d.status.code, "STAGE_MANAGER");
+      assert.match(r.summary, /phòng ban không có Phụ trách liên quan/);
+    } finally {
+      await prisma.document.delete({ where: { id: doc.id } });
+      await prisma.department.delete({ where: { id: dept.id } });
+    }
   });
 
   test("không được thực hiện thao tác ở thời điểm tương lai", async () => {

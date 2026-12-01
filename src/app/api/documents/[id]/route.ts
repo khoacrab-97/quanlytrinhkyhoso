@@ -66,7 +66,7 @@ export const GET = handler<P>(async ({ user, params }) => {
     },
     // Xác nhận giai đoạn / trả về theo thẩm quyền (xem approval), không theo quyền xử lý hồ sơ
     actions: modify && can(user.role, "document.process")
-      ? allowedActions(doc.status).filter((a) => a !== "advance" && a !== "return" && (a !== "change_status" || can(user.role, "document.forceStatus")))
+      ? allowedActions(doc.status).filter((a) => a !== "advance" && a !== "return" && (a !== "change_status" || can(user.role, "document.forceStatus")) && (a !== "step_back" || user.role === "ADMIN"))
       : [],
     approval: {
       waitingFor: WAITING_FOR[doc.status.code] ?? null,
