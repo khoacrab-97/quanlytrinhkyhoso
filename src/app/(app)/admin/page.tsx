@@ -134,7 +134,7 @@ function Users() {
                   <td className="td font-mono text-xs">{u.username}</td>
                   <td className="td font-medium">{u.fullName}<p className="text-xs font-normal text-slate-400">{u.position}</p></td>
                   <td className="td">{u.department?.name}{u.division && <p className="text-xs text-slate-400">{u.division.name}</p>}</td>
-                  <td className="td"><MemberRoleBadge u={u} /></td>
+                  <td className="td"><MemberRoleBadge u={u} bks={u.department?.code === "BKS"} /></td>
                   <td className="td text-xs">{u.email}</td>
                   <td className="td text-xs">{u.phone}</td>
                   <td className="td">{u._count.preparedDocuments}</td>
