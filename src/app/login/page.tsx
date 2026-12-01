@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Building2, Lock, User } from "lucide-react";
+import { Building2, Eye, EyeOff, Lock, User } from "lucide-react";
 import { api } from "@/lib/client";
 import { Button, ErrorBox } from "@/components/ui";
 
@@ -10,6 +10,7 @@ function LoginForm() {
   const sp = useSearchParams();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -42,7 +43,16 @@ function LoginForm() {
         <label className="mb-1 block text-xs font-semibold text-slate-600">Mật khẩu</label>
         <div className="relative">
           <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input type="password" className="input pl-9" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input type={showPw ? "text" : "password"} className="input pl-9 pr-10" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <button
+            type="button"
+            onClick={() => setShowPw((v) => !v)}
+            className="absolute right-2 top-1.5 rounded p-1 text-slate-400 hover:text-slate-600"
+            aria-label={showPw ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            title={showPw ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+          >
+            {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
         </div>
       </div>
       <ErrorBox error={error} />
