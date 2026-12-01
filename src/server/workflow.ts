@@ -208,10 +208,12 @@ export async function performAction(documentId: string, input: ActionInput, acto
       }
 
       // Thẩm quyền: Phụ trách liên quan / Quản lý phòng ban / Ban kiểm soát xác nhận giai đoạn của mình
+      let byPreparer = false; // người lập xác nhận thay (chế độ người lập tự xác nhận)
       if (input.action === "advance" || input.action === "return") {
         const approver = await loadApprover(tx, actor.id);
         const prep = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true } });
-        const ad = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null };
+        const ad = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerId: doc.preparerId };
+        byPreparer = input.action === "advance" && canConfirm(approver, ad) && !canConfirm({ ...approver, preparerConfirm: false }, ad);
         if (input.action === "advance" && !canConfirm(approver, ad)) {
           throw new AppErrorLite(403, `Chỉ ${WAITING_FOR[doc.status.code] ?? "người có thẩm quyền"} được xác nhận giai đoạn này`);
         }
@@ -295,7 +297,7 @@ export async function performAction(documentId: string, input: ActionInput, acto
             await addActivity(tx, {
               documentId: doc.id, type: i === STAGES.length - 1 ? "APPROVE" : "FORWARD", actorId: actor.id, departmentId: doc.departmentId,
               handlerName: STAGES[i].done, statusId: st.id, at,
-              content: [STAGES[i].done, i === target ? input.note : null].filter(Boolean).join(". "),
+              content: [STAGES[i].done, byPreparer ? "Người lập xác nhận thay" : null, i === target ? input.note : null].filter(Boolean).join(". "),
               meta: { stage: STAGES[i].code, round: doc.submissionCount },
             });
             newStatus = st;

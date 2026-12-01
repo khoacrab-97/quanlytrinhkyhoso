@@ -71,7 +71,7 @@ export const GET = handler(async ({ req, user }) => {
       }
     }
     const { preparerId, submitterId, currentHolderId, createdById, departmentId, projectId, signingForms, ...rest } = r;
-    const ad = { statusCode: r.status.code, departmentId, preparerDivisionId: r.preparer.divisionId };
+    const ad = { statusCode: r.status.code, departmentId, preparerDivisionId: r.preparer.divisionId, preparerId };
     return {
       ...rest,
       stages,

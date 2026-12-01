@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_SETTINGS } from "@/lib/constants";
+import { DEFAULT_SETTINGS, PREPARER_CONFIRM_KEY } from "@/lib/constants";
 import { handler, parseBody, badRequest, clientIp } from "@/server/api";
 import { audit, getSettings } from "@/server/audit";
 
@@ -14,6 +14,7 @@ export const PUT = handler(
     const body = await parseBody(req, z.record(z.string(), z.string().max(100)));
     for (const [key, value] of Object.entries(body)) {
       if (!DEFAULT_SETTINGS[key]) throw badRequest(`Cấu hình không hợp lệ: ${key}`);
+      if (key === PREPARER_CONFIRM_KEY && value !== "0" && value !== "1") throw badRequest(`${DEFAULT_SETTINGS[key].label}: chỉ nhận 0 (tắt) hoặc 1 (bật)`);
       if (key.startsWith("alert.") || key === "return.defaultFixDays") {
         const n = Number(value);
         if (!Number.isFinite(n) || n < 0 || n > 365) throw badRequest(`${DEFAULT_SETTINGS[key].label}: phải là số từ 0 đến 365`);

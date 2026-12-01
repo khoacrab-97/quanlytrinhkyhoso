@@ -93,8 +93,12 @@ export function projectLabel(d: { project?: { code: string; name: string } | nul
   return d.project ? `${d.project.code} - ${d.project.name}` : d.projectText || "—";
 }
 
+export const PREPARER_CONFIRM_KEY = "approval.preparerConfirm";
+
 /** Cấu hình mặc định (có thể sửa trong Quản trị hệ thống > Cấu hình) */
 export const DEFAULT_SETTINGS: Record<string, { value: string; label: string }> = {
+  // "1": người lập hồ sơ tự theo dõi và bấm xác nhận thay Phụ trách liên quan / Quản lý phòng ban (họ vẫn xác nhận được như cũ)
+  [PREPARER_CONFIRM_KEY]: { value: "0", label: "Người lập tự xác nhận thay Phụ trách liên quan và Quản lý phòng ban" },
 };
 
 export const ALLOWED_UPLOAD_EXT = [

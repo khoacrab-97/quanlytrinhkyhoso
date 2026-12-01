@@ -4,7 +4,7 @@ import { CheckCircle2, DatabaseBackup, Download, Pencil, Plus, RotateCcw, Trash2
 import { api, download, qs, useApi, useLookups } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
 import { ROLE_LABELS } from "@/lib/permissions";
-import { DELEGABLE_CATALOGS } from "@/lib/constants";
+import { DELEGABLE_CATALOGS, PREPARER_CONFIRM_KEY } from "@/lib/constants";
 import { CatalogTable, DEFS } from "@/components/CatalogManager";
 import { compareMembers, DeptTabs, deptsWithMembers, MemberRoleBadge } from "@/components/Members";
 import { useCan, useMe } from "@/components/AppShell";
@@ -253,7 +253,14 @@ function Settings() {
   return (
     <Card title="Cấu hình hệ thống" subtitle="Tham số nghiệp vụ" actions={<Button loading={busy} onClick={save}>Lưu cấu hình</Button>}>
       <div className="grid gap-4 md:grid-cols-2">
-        {data.map((d) => <Field key={d.key} label={d.label} hint={d.key}><input className="input" value={v[d.key] ?? ""} onChange={(e) => setV({ ...v, [d.key]: e.target.value })} /></Field>)}
+        {data.map((d) => d.key === PREPARER_CONFIRM_KEY ? (
+          <Field key={d.key} label="Chế độ xác nhận Phụ trách liên quan / Quản lý phòng ban">
+            <select className="input" value={v[d.key] ?? "0"} onChange={(e) => setV({ ...v, [d.key]: e.target.value })}>
+              <option value="0">Phụ trách liên quan / Quản lý phòng ban tự bấm xác nhận</option>
+              <option value="1">Người lập tự theo dõi và bấm xác nhận thay (PTLQ / QLPB vẫn xác nhận được)</option>
+            </select>
+          </Field>
+        ) : <Field key={d.key} label={d.label} hint={d.key}><input className="input" value={v[d.key] ?? ""} onChange={(e) => setV({ ...v, [d.key]: e.target.value })} /></Field>)}
       </div>
     </Card>
   );
