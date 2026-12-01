@@ -49,7 +49,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   const [documentId, setDocumentId] = useState(presetDocumentId ?? "");
   const [nd, setNd] = useState({ typeId: "", projectId: "", departmentId: "", contractorId: "", docNumber: "" });
   // Cách nhập ở bước 1: chọn danh sách / nhập tay có gợi ý (text = nội dung đang gõ)
-  const [typed, setTyped] = useState(false);
+  const [typed, setTyped] = useState(true);
   const [txt, setTxt] = useState({ project: "", partner: "" });
   // Người lập: tạo cho cá nhân / tạo giúp hộ người cùng phòng
   const [forOther, setForOther] = useState(false);
@@ -139,7 +139,15 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   const project = lk.projects.find((p) => p.id === nd.projectId);
   // Dự án có gắn đối tác thì chỉ chọn trong danh sách đối tác của dự án
   // Chủ đầu tư của dự án luôn có trong danh sách (không lặp nếu đã là đối tác)
-  const partnerOpts = project?.partnerIds.length ? contractorOpts.filter((t) => project.partnerIds.includes(t.value) || t.value === project.investorId) : contractorOpts;
+  // Đã chọn dự án: Chủ đầu tư của dự án, các đối tác đã gắn với dự án, rồi mọi NCC / thầu phụ trong danh mục
+  // (hồ sơ của công trình có thể liên quan tới NCC / thầu phụ chứ không phải Chủ đầu tư)
+  const kindLabel = { INVESTOR: "Chủ đầu tư", SUPPLIER: "NCC", SUBCONTRACTOR: "Thầu phụ" } as const;
+  const partnerOpts: Opt[] = project
+    ? [...lk.contractors]
+        .filter((t) => t.id === project.investorId || project.partnerIds.includes(t.id) || t.kind !== "INVESTOR")
+        .sort((a, b) => Number(b.id === project.investorId) - Number(a.id === project.investorId) || Number(project.partnerIds.includes(b.id)) - Number(project.partnerIds.includes(a.id)))
+        .map((t) => ({ value: t.id, label: `${t.name} (${kindLabel[t.kind]})`, name: t.name }))
+    : contractorOpts;
   // Tạo hộ: người cùng phòng ban, không gồm Quản lý phòng ban (Quản trị viên chọn được mọi người, trừ Ban kiểm soát)
   const bksDeptId = lk.departments.find((d) => d.code === "BKS")?.id;
   const others = lk.users.filter((u) => u.id !== me.id && !u.isDeptManager && u.departmentId && u.departmentId !== bksDeptId && (me.role === "ADMIN" || u.departmentId === myDeptId));
@@ -154,10 +162,10 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
     setNd((x) => ({ ...x, [k]: v }));
     if (k === "projectId") {
       const p = lk.projects.find((x) => x.id === v);
-      // Chọn dự án -> tự điền tên dự án và Chủ đầu tư; nếu dự án chỉ có 1 đối tác thì chọn luôn đối tác đó
+      // Chọn dự án -> tự điền tên dự án và Chủ đầu tư của dự án (dự án chưa gắn Chủ đầu tư mà chỉ có 1 đối tác thì điền đối tác đó).
+      // Hồ sơ liên quan NCC / thầu phụ thì người lập sửa lại ô này.
       const only = p?.partnerIds.length === 1 ? lk.contractors.find((t) => t.id === p.partnerIds[0]) : undefined;
-      // Chọn sẵn đối tác duy nhất của dự án, nếu không thì chọn sẵn Chủ đầu tư (tên đầy đủ)
-      const pick = only ?? lk.contractors.find((t) => t.id === p?.investorId);
+      const pick = lk.contractors.find((t) => t.id === p?.investorId) ?? only;
       setNd((x) => ({ ...x, projectId: v, contractorId: pick?.id ?? "" }));
       setTxt((x) => ({ ...x, partner: pick?.name ?? "" }));
       if (p) setC((x) => ({ ...x, projectName: p.name, partnerName: pick?.name ?? p.investor ?? "" }));
@@ -250,7 +258,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
                     {typed && <span className="mt-1 block text-xs text-slate-400">{nd.projectId ? "Có trong danh mục" : "Ngoài danh mục: vẫn lưu được, báo cáo dùng đúng tên đã nhập (không thêm vào Danh mục)"}</span>}
                   </div>
                   <Field label="Phòng ban trình ký" required hint={canPickDept ? undefined : "Theo phòng ban của người lập"}><Select disabled={!canPickDept} value={nd.departmentId} onChange={(e) => setNew("departmentId", e.target.value)} placeholder="— Chọn —" options={lk.departments.map((d) => ({ value: d.id, label: d.name }))} /></Field>
-                  <Field label="Chủ đầu tư / NCC / Thầu phụ" hint={project ? (project.partnerIds.length || project.investorId ? "Đối tác của dự án" : "Dự án chưa gắn đối tác (Danh mục > Công trình / dự án)") : "Chọn dự án trước"}>
+                  <Field label="Chủ đầu tư / NCC / Thầu phụ" hint={project ? "Mặc định là Chủ đầu tư của dự án. Hồ sơ liên quan NCC / thầu phụ: xóa và gõ để chọn, hoặc nhập tên ngoài danh mục" : "Chọn dự án trước"}>
                     <CatalogPick typed={typed} id={nd.contractorId} text={txt.partner} options={partnerOpts} placeholder="— Không chọn —" onPick={(v, t) => { setNew("contractorId", v); setTxt((x) => ({ ...x, partner: t })); if (!v) set("partnerName", t); }} />
                   </Field>
                   <Field label="Số hồ sơ / số hiệu văn bản"><input className="input" value={nd.docNumber} onChange={(e) => setNew("docNumber", e.target.value)} /></Field>

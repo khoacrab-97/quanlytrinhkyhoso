@@ -189,6 +189,26 @@ describe("Phiếu trình ký", () => {
     await assert.rejects(() => fs.access(path.join(uploadDir(), stored)), "file đính kèm đã bị xóa khỏi ổ đĩa");
   });
 
+  test("dự án có Chủ đầu tư: chọn được NCC / thầu phụ bất kỳ, không chọn được Chủ đầu tư của dự án khác", async () => {
+    const [inv, inv2, ncc] = await Promise.all([
+      prisma.contractor.create({ data: { code: "TEST-SF-CDT", name: "CĐT test phiếu", kind: "INVESTOR" } }),
+      prisma.contractor.create({ data: { code: "TEST-SF-CDT2", name: "CĐT test dự án khác", kind: "INVESTOR" } }),
+      prisma.contractor.create({ data: { code: "TEST-SF-NCC", name: "NCC test phiếu", kind: "SUPPLIER" } }),
+    ]);
+    await prisma.project.update({ where: { id: newDoc!.projectId! }, data: { investorId: inv.id } });
+    const created: string[] = [];
+    try {
+      const f = await createForm({ documentId: null, newDocument: { ...newDoc!, contractorId: ncc.id }, content, reason: null }, me);
+      created.push(f.documentId);
+      assert.equal((await prisma.document.findUniqueOrThrow({ where: { id: f.documentId } })).contractorId, ncc.id, "NCC chưa gắn với dự án vẫn chọn được");
+      await assert.rejects(() => createForm({ documentId: null, newDocument: { ...newDoc!, contractorId: inv2.id }, content, reason: null }, me), /không phải Chủ đầu tư của dự án/);
+    } finally {
+      await prisma.document.deleteMany({ where: { id: { in: created } } });
+      await prisma.project.update({ where: { id: newDoc!.projectId! }, data: { investorId: null } });
+      await prisma.contractor.deleteMany({ where: { id: { in: [inv.id, inv2.id, ncc.id] } } });
+    }
+  });
+
   test("nhập tay dự án ngoài danh mục: lưu được, hồ sơ giữ tên đã nhập, không thêm vào Danh mục", async () => {
     const name = "Các công trình của CĐT test nhập tay";
     assert.equal(contentSchema.safeParse({ ...content, projectName: "  " }).success, false, "ô Dự án / Công trình trên phiếu bắt buộc nhập");

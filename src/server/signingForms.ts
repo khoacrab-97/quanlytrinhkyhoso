@@ -110,9 +110,12 @@ export async function createForm(input: z.infer<typeof createSchema>, user: Curr
     if (nd.contractorId && nd.projectId) {
       const partners = await prisma.projectPartner.findMany({ where: { projectId: nd.projectId }, select: { contractorId: true } });
       const project = await prisma.project.findUnique({ where: { id: nd.projectId }, select: { investorId: true } });
-      // Hợp lệ khi là đối tác của dự án hoặc là Chủ đầu tư của dự án
-      if (partners.length && nd.contractorId !== project?.investorId && !partners.some((x) => x.contractorId === nd.contractorId)) {
-        throw new AppErrorLite(400, "Chủ đầu tư / NCC / thầu phụ không thuộc dự án đã chọn");
+      const partner = await prisma.contractor.findUnique({ where: { id: nd.contractorId }, select: { kind: true } });
+      // Hợp lệ: Chủ đầu tư của dự án, đối tác đã gắn với dự án, hoặc NCC / thầu phụ bất kỳ trong danh mục
+      // (không chọn Chủ đầu tư của dự án khác)
+      if (partner?.kind === "INVESTOR" && partners.length + (project?.investorId ? 1 : 0) > 0
+        && nd.contractorId !== project?.investorId && !partners.some((x) => x.contractorId === nd.contractorId)) {
+        throw new AppErrorLite(400, "Chủ đầu tư đã chọn không phải Chủ đầu tư của dự án này");
       }
     }
     const doc = await createDocument(
