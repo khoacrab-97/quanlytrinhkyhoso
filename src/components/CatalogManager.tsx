@@ -57,10 +57,10 @@ export const DEFS: Record<string, Def> = {
   },
   contractors: {
     label: "CĐT / NCC / thầu phụ", desc: "Chủ đầu tư, nhà cung cấp, thầu phụ. Gắn vào dự án tại tab Công trình / dự án",
-    fields: [{ key: "kind", label: "Phân loại", type: "select", required: true, options: () => PARTNER_KINDS }, { key: "code", label: "Mã", required: true }, { key: "name", label: "Tên đơn vị", required: true, full: true }, { key: "taxCode", label: "Mã số thuế" }, { key: "contact", label: "Liên hệ" }, { key: "active", label: "Đang sử dụng", type: "bool" }],
+    fields: [{ key: "kind", label: "Phân loại", type: "select", required: true, options: () => PARTNER_KINDS, hint: "ID tự cấp theo phân loại: CDT-001, NCC-001, TP-001…" }, { key: "name", label: "Tên đơn vị", required: true, full: true }, { key: "taxCode", label: "Mã số thuế" }, { key: "contact", label: "Liên hệ" }, { key: "active", label: "Đang sử dụng", type: "bool" }],
     defaults: { kind: "SUPPLIER" },
     tabs: { key: "kind", options: PARTNER_KINDS },
-    cols: [{ label: "Mã", render: (r) => <b>{r.code}</b> }, { label: "Tên đơn vị", render: (r) => r.name }, { label: "Phân loại", render: (r) => PARTNER_KINDS.find((k) => k.value === r.kind)?.label }, { label: "MST", render: (r) => r.taxCode }, { label: "Liên hệ", render: (r) => r.contact }, usage("documents", "Số HS"), createdByCol, activeCol],
+    cols: [{ label: "ID", render: (r) => <b>{r.code}</b> }, { label: "Tên đơn vị", render: (r) => r.name }, { label: "Phân loại", render: (r) => PARTNER_KINDS.find((k) => k.value === r.kind)?.label }, { label: "MST", render: (r) => r.taxCode }, { label: "Liên hệ", render: (r) => r.contact }, usage("documents", "Số HS"), createdByCol, activeCol],
   },
   errorCategories: {
     label: "Nhóm lỗi", desc: "Nhóm lỗi dùng để phân loại nguyên nhân trả hồ sơ",

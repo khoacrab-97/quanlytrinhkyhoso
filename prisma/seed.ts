@@ -163,8 +163,8 @@ async function seedSample() {
   const projects = await prisma.project.findMany({ where: { code: { in: PROJECTS.map((p) => p[0]) } } });
 
   const CONTRACTORS: [string, string][] = [
-    ["NT01", "Công ty CP Xây dựng Thành Công"], ["NT02", "Công ty TNHH Cơ điện Hưng Phát"], ["NT03", "Công ty CP Kết cấu thép Đông Á"],
-    ["NT04", "Công ty TNHH Bê tông Việt Đức"], ["NT05", "Công ty CP Nhôm kính An Phú"], ["NT06", "Công ty TNHH PCCC Sao Việt"],
+    ["NCC-001", "Công ty CP Xây dựng Thành Công"], ["NCC-002", "Công ty TNHH Cơ điện Hưng Phát"], ["NCC-003", "Công ty CP Kết cấu thép Đông Á"],
+    ["NCC-004", "Công ty TNHH Bê tông Việt Đức"], ["NCC-005", "Công ty CP Nhôm kính An Phú"], ["NCC-006", "Công ty TNHH PCCC Sao Việt"],
   ];
   for (const [code, name] of CONTRACTORS) await prisma.contractor.upsert({ where: { code }, create: { code, name }, update: {} });
   const contractors = await prisma.contractor.findMany({ orderBy: { code: "asc" } });

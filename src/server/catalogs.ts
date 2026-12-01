@@ -9,6 +9,15 @@ const optId = z.string().optional().nullable().transform((v) => v || null);
 const optDate = z.union([z.coerce.date(), z.literal(""), z.null()]).optional().transform((v) => (v ? v : null));
 const code = z.string().trim().min(1, "Nhập mã").max(30).regex(/^[A-Za-z0-9._-]+$/, "Mã chỉ gồm chữ, số, dấu . _ -");
 
+/** ID của CĐT / NCC / thầu phụ: tiền tố theo phân loại + 3 số, đếm riêng từng loại (vd CDT-001, NCC-012, TP-003) */
+const PARTNER_PREFIX: Record<string, string> = { INVESTOR: "CDT", SUPPLIER: "NCC", SUBCONTRACTOR: "TP" };
+export async function nextContractorCode(kind: string) {
+  const prefix = PARTNER_PREFIX[kind] ?? "NCC";
+  const rows = await prisma.contractor.findMany({ where: { code: { startsWith: `${prefix}-` } }, select: { code: true } });
+  const max = Math.max(0, ...rows.map((r) => Number(r.code.slice(prefix.length + 1)) || 0));
+  return `${prefix}-${String(max + 1).padStart(3, "0")}`;
+}
+
 type Delegate = {
   findMany: (a: unknown) => Promise<unknown[]>;
   create: (a: unknown) => Promise<{ id: string }>;
@@ -96,13 +105,16 @@ export const CATALOGS: Record<string, Cfg> = {
   contractors: {
     label: "Nhà thầu / đơn vị liên quan",
     model: () => m(prisma.contractor),
-    schema: z.object({ code, name: str(300), kind: z.enum(["INVESTOR", "SUPPLIER", "SUBCONTRACTOR"], { error: "Chọn phân loại" }), taxCode: optStr(20), contact: optStr(300), active: z.boolean().default(true) }),
+    // ID (cột code) do hệ thống tự cấp theo phân loại, không nhập tay
+    schema: z.object({ name: str(300), kind: z.enum(["INVESTOR", "SUPPLIER", "SUBCONTRACTOR"], { error: "Chọn phân loại" }), taxCode: optStr(20), contact: optStr(300), active: z.boolean().default(true) }),
     include: { createdBy: { select: { id: true, fullName: true } }, _count: { select: { documents: true } } },
     orderBy: { code: "asc" },
     search: ["code", "name", "taxCode"],
     filterKeys: ["kind"],
     // Đổi tên Chủ đầu tư thì cập nhật tên hiển thị ở các công trình
     beforeSave: async (data, existing) => {
+      // Thêm mới hoặc đổi phân loại -> cấp ID mới theo phân loại
+      if (!existing || existing.kind !== data.kind) data.code = await nextContractorCode(data.kind as string);
       if (existing && existing.name !== data.name) await prisma.project.updateMany({ where: { investorId: existing.id as string }, data: { investor: data.name as string } });
     },
   },
