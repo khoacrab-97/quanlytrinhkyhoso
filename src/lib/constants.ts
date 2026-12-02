@@ -93,13 +93,15 @@ export function projectLabel(d: { project?: { code: string; name: string } | nul
   return d.project ? `${d.project.code} - ${d.project.name}` : d.projectText || "—";
 }
 
-export const PREPARER_CONFIRM_KEY = "approval.preparerConfirm";
-
 /** Cấu hình mặc định (có thể sửa trong Quản trị hệ thống > Cấu hình) */
+/** Chế độ xác nhận các bước trình ký, chọn riêng cho từng phòng ban (Quản trị → Cấu hình) */
+export const PREPARER_CONFIRM_MODES = {
+  "0": "Người có thẩm quyền tự bấm xác nhận (PTLQ, QLPB, Ban kiểm soát)",
+  "1": "Người lập xác nhận thay PTLQ / QLPB",
+  "2": "Người lập xác nhận tất cả các bước (PTLQ, QLPB, Ban kiểm soát kiểm duyệt / trả về, TGĐ đã ký)",
+} as const;
+
 export const DEFAULT_SETTINGS: Record<string, { value: string; label: string }> = {
-  // Người lập hồ sơ tự theo dõi và bấm xác nhận thay (người có thẩm quyền vẫn xác nhận được như cũ):
-  // "0" tắt, "1" thay Phụ trách liên quan / Quản lý phòng ban, "2" thay tất cả các bước (gồm Ban kiểm soát: kiểm duyệt / trả về, TGĐ đã ký)
-  [PREPARER_CONFIRM_KEY]: { value: "0", label: "Người lập tự xác nhận thay người có thẩm quyền" },
 };
 
 export const ALLOWED_UPLOAD_EXT = [

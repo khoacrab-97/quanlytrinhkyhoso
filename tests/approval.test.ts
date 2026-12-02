@@ -65,6 +65,8 @@ const sees = async (who: string, approvalRole: CurrentUser["approvalRole"]) => {
 };
 const pings = (who: string) => prisma.notification.count({ where: { userId: u[who].id, type: "PENDING_APPROVAL", documentId: ids.doc } });
 const advance = (who: string, stage: string) => performAction(ids.doc, { action: "advance", stage: stage as never }, u[who]);
+/** Chế độ xác nhận của phòng ban test (chọn riêng từng phòng ban) */
+const setMode = (mode: string) => prisma.department.update({ where: { id: ids.dept }, data: { preparerConfirmMode: mode } });
 const pendingIds = async (who: string) =>
   (await prisma.document.findMany({ where: { AND: [{ id: ids.doc }, pendingForWhere(await loadApprover(prisma, u[who].id))] }, select: { id: true } })).map((d) => d.id);
 
@@ -153,8 +155,6 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
   });
 
   test("Chế độ người lập tự xác nhận: người lập bấm xác nhận thay PTLQ và Quản lý phòng ban, không thay Ban kiểm soát", async () => {
-    const key = "approval.preparerConfirm";
-    const prev = await prisma.systemSetting.findUnique({ where: { key } });
     const type = await prisma.documentType.findFirstOrThrow();
     const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
@@ -165,12 +165,12 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     const adv = (who: string, stage: string) => performAction(doc.id, { action: "advance", stage: stage as never }, u[who]);
     const pend = async (who: string) => (await prisma.document.count({ where: { AND: [{ id: doc.id }, pendingForWhere(await loadApprover(prisma, u[who].id))] } })) === 1;
     try {
-      await prisma.systemSetting.upsert({ where: { key }, create: { key, value: "0" }, update: { value: "0" } });
+      await setMode("0");
       await performAction(doc.id, { action: "submit" }, u.lap);
       await assert.rejects(() => adv("lap", "STAGE_MANAGER"), /Chỉ Phụ trách liên quan/, "chế độ cũ: người lập không xác nhận được");
       assert.equal(await pend("lap"), false);
 
-      await prisma.systemSetting.update({ where: { key }, data: { value: "1" } });
+      await setMode("1");
       assert.equal(await pend("lap"), true, "hiện trong Chờ tôi xác nhận của người lập");
       assert.equal(await pend("ptlq1"), true, "PTLQ vẫn thấy chờ xác nhận");
       await assert.rejects(() => adv("ptlq2", "STAGE_MANAGER"), /Chỉ Phụ trách liên quan/, "người khác vẫn không xác nhận được");
@@ -182,16 +182,13 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
       await assert.rejects(() => adv("lap", "STAGE_CEO"), /Chỉ Ban kiểm soát/);
       assert.equal(await pend("lap"), false, "giai đoạn Ban kiểm soát không còn chờ người lập");
     } finally {
-      if (prev) await prisma.systemSetting.update({ where: { key }, data: { value: prev.value } });
-      else await prisma.systemSetting.delete({ where: { key } });
+      await setMode("0");
       await prisma.document.delete({ where: { id: doc.id } });
     }
   });
 
   test("Chế độ người lập tự xác nhận: Quản lý phòng ban vẫn tự phê duyệt được", async () => {
     // (đã kiểm ở các test trên với chế độ tắt; khi bật, quy tắc của QLPB không đổi)
-    const key = "approval.preparerConfirm";
-    const prev = await prisma.systemSetting.findUnique({ where: { key } });
     const type = await prisma.documentType.findFirstOrThrow();
     const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
@@ -200,21 +197,18 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
       { isSample: true },
     );
     try {
-      await prisma.systemSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
+      await setMode("1");
       await performAction(doc.id, { action: "submit" }, u.lap);
       await performAction(doc.id, { action: "advance", stage: "STAGE_MANAGER" as never }, u.ptlq1);
       await performAction(doc.id, { action: "advance", stage: "STAGE_BKS" as never }, u.qlpb);
       assert.equal((await prisma.document.findUniqueOrThrow({ where: { id: doc.id }, include: { status: true } })).status.code, "STAGE_BKS");
     } finally {
-      if (prev) await prisma.systemSetting.update({ where: { key }, data: { value: prev.value } });
-      else await prisma.systemSetting.delete({ where: { key } });
+      await setMode("0");
       await prisma.document.delete({ where: { id: doc.id } });
     }
   });
 
   test("Chế độ người lập xác nhận tất cả: người lập xác nhận PTLQ, QLPB, BKS, trả về kèm nội dung và TGĐ đã ký", async () => {
-    const key = "approval.preparerConfirm";
-    const prev = await prisma.systemSetting.findUnique({ where: { key } });
     const type = await prisma.documentType.findFirstOrThrow();
     const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
@@ -227,7 +221,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     const pend = async (who: string) => (await prisma.document.count({ where: { AND: [{ id: doc.id }, pendingForWhere(await loadApprover(prisma, u[who].id))] } })) === 1;
     const cat = await prisma.errorCategory.findFirstOrThrow();
     try {
-      await prisma.systemSetting.upsert({ where: { key }, create: { key, value: "2" }, update: { value: "2" } });
+      await setMode("2");
       await performAction(doc.id, { action: "submit" }, u.lap);
       await adv("lap", "STAGE_MANAGER");
       await adv("lap", "STAGE_BKS");
@@ -248,18 +242,15 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
       await adv("lap", "CEO_SIGNED");
       assert.equal(await st(), "CEO_SIGNED");
 
-      await prisma.systemSetting.update({ where: { key }, data: { value: "1" } });
+      await setMode("1");
       assert.equal(await pend("lap"), false);
     } finally {
-      if (prev) await prisma.systemSetting.update({ where: { key }, data: { value: prev.value } });
-      else await prisma.systemSetting.delete({ where: { key } });
+      await setMode("0");
       await prisma.document.delete({ where: { id: doc.id } });
     }
   });
 
   test("Chế độ chỉ PTLQ / QLPB: người lập không xác nhận / trả về thay Ban kiểm soát", async () => {
-    const key = "approval.preparerConfirm";
-    const prev = await prisma.systemSetting.findUnique({ where: { key } });
     const type = await prisma.documentType.findFirstOrThrow();
     const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
@@ -269,16 +260,46 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     );
     const cat = await prisma.errorCategory.findFirstOrThrow();
     try {
-      await prisma.systemSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
+      await setMode("1");
       await performAction(doc.id, { action: "submit" }, u.lap);
       await performAction(doc.id, { action: "advance", stage: "STAGE_MANAGER" as never }, u.lap);
       await performAction(doc.id, { action: "advance", stage: "STAGE_BKS" as never }, u.lap);
       await assert.rejects(() => performAction(doc.id, { action: "return", requirement: "x", errors: [{ categoryId: cat.id, customReason: "x" }] }, u.lap), /Chỉ Ban kiểm soát/);
       await assert.rejects(() => performAction(doc.id, { action: "advance", stage: "STAGE_CEO" as never }, u.lap), /Chỉ Ban kiểm soát/);
     } finally {
-      if (prev) await prisma.systemSetting.update({ where: { key }, data: { value: prev.value } });
-      else await prisma.systemSetting.delete({ where: { key } });
+      await setMode("0");
       await prisma.document.delete({ where: { id: doc.id } });
+    }
+  });
+
+  test("Chế độ chọn riêng từng phòng ban: chỉ áp dụng cho hồ sơ của phòng ban trình ký đã chọn", async () => {
+    const other = await prisma.department.create({ data: { code: `${TAG}-PB2`, name: "Phòng test chế độ 2", preparerConfirmMode: "2" } });
+    const type = await prisma.documentType.findFirstOrThrow();
+    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const mk = (departmentId: string, title: string) => createDocument(
+      { docNumber: null, title, typeId: type.id, projectId: p.id, contractorId: null, departmentId, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
+      u.lap,
+      { isSample: true },
+    );
+    const docs: string[] = [];
+    try {
+      await setMode("0");
+      const own = await mk(ids.dept, "Hồ sơ phòng chế độ 0");
+      const inOther = await mk(other.id, "Hồ sơ phòng chế độ 2");
+      docs.push(own.id, inOther.id);
+      await performAction(own.id, { action: "submit" }, u.lap);
+      await performAction(inOther.id, { action: "submit" }, u.lap);
+      const pend = async (id: string) => (await prisma.document.count({ where: { AND: [{ id }, pendingForWhere(await loadApprover(prisma, u.lap.id))] } })) === 1;
+      assert.equal(await pend(own.id), false, "phòng chế độ 0: không chờ người lập");
+      assert.equal(await pend(inOther.id), true, "phòng chế độ 2: chờ người lập");
+      await assert.rejects(() => performAction(own.id, { action: "advance", stage: "STAGE_MANAGER" as never }, u.lap), /Chỉ Phụ trách liên quan/);
+      // phòng ban mới chưa có Phụ trách liên quan: trình xong chuyển thẳng Quản lý phòng ban
+      await performAction(inOther.id, { action: "advance", stage: "STAGE_BKS" as never }, u.lap);
+      await performAction(inOther.id, { action: "advance", stage: "STAGE_CEO" as never }, u.lap);
+      assert.equal((await prisma.document.findUniqueOrThrow({ where: { id: inOther.id }, include: { status: true } })).status.code, "STAGE_CEO");
+    } finally {
+      await prisma.document.deleteMany({ where: { id: { in: docs } } });
+      await prisma.department.delete({ where: { id: other.id } });
     }
   });
 

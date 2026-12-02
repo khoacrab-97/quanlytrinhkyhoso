@@ -54,7 +54,7 @@ export const GET = handler<P>(async ({ user, params }) => {
   const modify = canModifyDocument(user, doc);
   const prep = await prisma.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true } });
   const approver = await loadApprover(prisma, user.id);
-  const ad = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerId: doc.preparerId };
+  const ad = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerId: doc.preparerId, preparerConfirmMode: doc.department.preparerConfirmMode };
   return {
     doc,
     perms: {

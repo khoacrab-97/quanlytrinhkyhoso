@@ -45,7 +45,7 @@ export const GET = handler(async ({ req, user }) => {
         id: true, code: true, title: true, preparerId: true, submitterId: true, currentHolderId: true, createdById: true, departmentId: true, projectId: true, projectText: true,
         submissionCount: true, returnCount: true, firstSubmittedAt: true, lastSubmittedAt: true,
         status: { select: { id: true, code: true, name: true, color: true, category: true } },
-        department: { select: { name: true } },
+        department: { select: { name: true, preparerConfirmMode: true } },
         project: { select: { code: true } },
         preparer: { select: { fullName: true, divisionId: true } },
         signingForms: { orderBy: { resubmitNo: "desc" }, take: 1, select: { id: true, code: true, status: true } },
@@ -71,7 +71,7 @@ export const GET = handler(async ({ req, user }) => {
       }
     }
     const { preparerId, submitterId, currentHolderId, createdById, departmentId, projectId, signingForms, ...rest } = r;
-    const ad = { statusCode: r.status.code, departmentId, preparerDivisionId: r.preparer.divisionId, preparerId };
+    const ad = { statusCode: r.status.code, departmentId, preparerDivisionId: r.preparer.divisionId, preparerId, preparerConfirmMode: r.department.preparerConfirmMode };
     return {
       ...rest,
       stages,

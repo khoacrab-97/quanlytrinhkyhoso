@@ -6,12 +6,13 @@
 //  - Chờ TGĐ ký                 -> Thành viên Ban kiểm soát xác nhận "TGĐ đã ký"
 //  Thành viên Ban kiểm soát = người dùng thuộc phòng ban có mã BKS.
 //  Quản trị viên được xác nhận thay khi cần.
-//  Chế độ "Người lập tự xác nhận" (Quản trị → Cấu hình), người có thẩm quyền vẫn xác nhận được như cũ:
+//  Chế độ "Người lập tự xác nhận", chọn riêng cho từng phòng ban trình ký (Quản trị → Cấu hình),
+//  người có thẩm quyền vẫn xác nhận được như cũ:
 //  - "1": người lập bấm xác nhận thay ở 2 giai đoạn Phụ trách liên quan và Quản lý phòng ban
 //  - "2": người lập bấm xác nhận thay ở tất cả các giai đoạn, gồm Ban kiểm soát (kiểm duyệt / trả về kèm nội dung) và TGĐ đã ký
 // =============================================================
 import type { Prisma } from "@prisma/client";
-import { PREPARER_CONFIRM_KEY, STATUS } from "@/lib/constants";
+import { STATUS } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 
 export const BKS_DEPARTMENT_CODE = "BKS";
@@ -24,18 +25,19 @@ export type Approver = {
   isRelatedPerson: boolean;
   isDeptManager: boolean;
   isBks: boolean;
-  /** Giai đoạn người này được xác nhận thay trên hồ sơ do mình lập (theo chế độ người lập tự xác nhận) */
-  preparerStages: string[];
 };
 
-/** Hồ sơ cần cho việc xét thẩm quyền: trạng thái, phòng ban trình ký, người lập và khối của người lập */
-export type ApprovalDoc = { statusCode: string; departmentId: string; preparerDivisionId: string | null; preparerId?: string };
+/** Hồ sơ cần cho việc xét thẩm quyền: trạng thái, phòng ban trình ký (và chế độ xác nhận của phòng), người lập và khối của người lập */
+export type ApprovalDoc = { statusCode: string; departmentId: string; preparerDivisionId: string | null; preparerId?: string; preparerConfirmMode?: string };
 
 /** Giai đoạn người lập được xác nhận thay theo chế độ: "1" PTLQ + QLPB, "2" tất cả */
 const PREPARER_STAGES: Record<string, string[]> = {
   "1": [STATUS.STAGE_CHECK, STATUS.STAGE_MANAGER],
   "2": [STATUS.STAGE_CHECK, STATUS.STAGE_MANAGER, STATUS.STAGE_BKS, STATUS.STAGE_CEO],
 };
+/** Người này là người lập và chế độ của phòng ban cho phép người lập xác nhận thay ở giai đoạn này */
+const byPreparerMode = (a: Approver, d: ApprovalDoc, stage: string) =>
+  d.preparerId === a.id && (PREPARER_STAGES[d.preparerConfirmMode ?? "0"] ?? []).includes(stage);
 
 type DbClient = Prisma.TransactionClient | typeof prisma;
 
@@ -44,8 +46,7 @@ export async function loadApprover(db: DbClient, userId: string): Promise<Approv
     where: { id: userId },
     select: { id: true, role: true, departmentId: true, divisionId: true, isRelatedPerson: true, isDeptManager: true, department: { select: { code: true } } },
   });
-  const mode = await db.systemSetting.findUnique({ where: { key: PREPARER_CONFIRM_KEY }, select: { value: true } });
-  return { ...u, isBks: u.department?.code === BKS_DEPARTMENT_CODE, preparerStages: PREPARER_STAGES[mode?.value ?? ""] ?? [] };
+  return { ...u, isBks: u.department?.code === BKS_DEPARTMENT_CODE };
 }
 
 /** Người đang được chờ xác nhận ở từng giai đoạn */
@@ -59,7 +60,7 @@ export const WAITING_FOR: Record<string, string> = {
 export function canConfirm(a: Approver, d: ApprovalDoc) {
   if (!WAITING_FOR[d.statusCode]) return false;
   if (a.role === "ADMIN") return true;
-  if (d.preparerId === a.id && a.preparerStages.includes(d.statusCode)) return true;
+  if (byPreparerMode(a, d, d.statusCode)) return true;
   switch (d.statusCode) {
     case STATUS.STAGE_CHECK:
       return a.isRelatedPerson && a.departmentId === d.departmentId && (!d.preparerDivisionId || a.divisionId === d.preparerDivisionId);
@@ -86,10 +87,9 @@ export function approverUserWhere(d: ApprovalDoc): Prisma.UserWhereInput | null 
   }
 }
 
-/** Chỉ Ban kiểm soát được trả hồ sơ, khi hồ sơ đang ở giai đoạn Ban kiểm soát (chế độ "2": người lập ghi nhận thay) */
+/** Chỉ Ban kiểm soát được trả hồ sơ, khi hồ sơ đang ở giai đoạn Ban kiểm soát (phòng ban chế độ "2": người lập ghi nhận thay) */
 export function canReturn(a: Approver, d: ApprovalDoc) {
-  return d.statusCode === STATUS.STAGE_BKS
-    && (a.role === "ADMIN" || a.isBks || (d.preparerId === a.id && a.preparerStages.includes(STATUS.STAGE_BKS)));
+  return d.statusCode === STATUS.STAGE_BKS && (a.role === "ADMIN" || a.isBks || byPreparerMode(a, d, STATUS.STAGE_BKS));
 }
 
 /** Điều kiện Prisma: hồ sơ đang chờ người này xác nhận */
@@ -104,6 +104,9 @@ export function pendingForWhere(a: Approver): Prisma.DocumentWhereInput {
   }
   if (a.isDeptManager && a.departmentId) or.push({ status: { code: STATUS.STAGE_MANAGER }, departmentId: a.departmentId });
   if (a.isBks) or.push({ status: { code: { in: [STATUS.STAGE_BKS, STATUS.STAGE_CEO] } } });
-  if (a.preparerStages.length) or.push({ status: { code: { in: a.preparerStages } }, preparerId: a.id });
+  // Hồ sơ do người này lập, ở giai đoạn mà chế độ của phòng ban trình ký cho người lập xác nhận thay
+  for (const [mode, stages] of Object.entries(PREPARER_STAGES)) {
+    or.push({ preparerId: a.id, department: { preparerConfirmMode: mode }, status: { code: { in: stages } } });
+  }
   return or.length ? { OR: or } : { id: "__none__" };
 }

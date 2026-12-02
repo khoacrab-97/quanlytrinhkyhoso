@@ -188,7 +188,7 @@ export async function performAction(documentId: string, input: ActionInput, acto
     async (tx) => {
       const doc = await tx.document.findFirst({
         where: { id: documentId, deletedAt: null },
-        include: { status: true },
+        include: { status: true, department: { select: { preparerConfirmMode: true } } },
       });
       if (!doc) throw new AppErrorLite(404, "Hồ sơ không tồn tại");
 
@@ -212,9 +212,9 @@ export async function performAction(documentId: string, input: ActionInput, acto
       if (input.action === "advance" || input.action === "return") {
         const approver = await loadApprover(tx, actor.id);
         const prep = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true } });
-        const ad = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerId: doc.preparerId };
+        const ad = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerId: doc.preparerId, preparerConfirmMode: doc.department.preparerConfirmMode };
         const allowed = input.action === "advance" ? canConfirm : canReturn;
-        byPreparer = allowed(approver, ad) && !allowed({ ...approver, preparerStages: [] }, ad);
+        byPreparer = allowed(approver, ad) && !allowed(approver, { ...ad, preparerConfirmMode: "0" });
         if (input.action === "advance" && !canConfirm(approver, ad)) {
           throw new AppErrorLite(403, `Chỉ ${WAITING_FOR[doc.status.code] ?? "người có thẩm quyền"} được xác nhận giai đoạn này`);
         }

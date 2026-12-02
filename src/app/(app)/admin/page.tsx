@@ -4,7 +4,7 @@ import { CheckCircle2, DatabaseBackup, Download, Pencil, Plus, RotateCcw, Trash2
 import { api, download, qs, useApi, useLookups } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
 import { ROLE_LABELS } from "@/lib/permissions";
-import { DELEGABLE_CATALOGS, PREPARER_CONFIRM_KEY } from "@/lib/constants";
+import { DELEGABLE_CATALOGS, PREPARER_CONFIRM_MODES } from "@/lib/constants";
 import { CatalogTable, DEFS } from "@/components/CatalogManager";
 import { compareMembers, DeptTabs, deptsWithMembers, MemberRoleBadge } from "@/components/Members";
 import { useCan, useMe } from "@/components/AppShell";
@@ -251,17 +251,63 @@ function Settings() {
   };
   if (!data) return <Spinner />;
   return (
-    <Card title="Cấu hình hệ thống" subtitle="Tham số nghiệp vụ" actions={<Button loading={busy} onClick={save}>Lưu cấu hình</Button>}>
-      <div className="grid gap-4 md:grid-cols-2">
-        {data.map((d) => d.key === PREPARER_CONFIRM_KEY ? (
-          <Field key={d.key} label="Chế độ xác nhận các bước trình ký">
-            <select className="input" value={v[d.key] ?? "0"} onChange={(e) => setV({ ...v, [d.key]: e.target.value })}>
-              <option value="0">Người có thẩm quyền tự bấm xác nhận (PTLQ, QLPB, Ban kiểm soát)</option>
-              <option value="1">Người lập tự theo dõi và bấm xác nhận thay PTLQ / QLPB (PTLQ / QLPB vẫn xác nhận được)</option>
-              <option value="2">Người lập tự xác nhận tất cả các bước: PTLQ, QLPB, Ban kiểm soát (kiểm duyệt / trả về), TGĐ đã ký</option>
-            </select>
-          </Field>
-        ) : <Field key={d.key} label={d.label} hint={d.key}><input className="input" value={v[d.key] ?? ""} onChange={(e) => setV({ ...v, [d.key]: e.target.value })} /></Field>)}
+    <div className="space-y-4">
+      <ApprovalModes />
+      {data.length > 0 && (
+        <Card title="Cấu hình hệ thống" subtitle="Tham số nghiệp vụ" actions={<Button loading={busy} onClick={save}>Lưu cấu hình</Button>}>
+          <div className="grid gap-4 md:grid-cols-2">
+            {data.map((d) => <Field key={d.key} label={d.label} hint={d.key}><input className="input" value={v[d.key] ?? ""} onChange={(e) => setV({ ...v, [d.key]: e.target.value })} /></Field>)}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/** Chế độ xác nhận các bước trình ký, chọn riêng cho từng phòng ban (áp dụng theo phòng ban trình ký của hồ sơ) */
+function ApprovalModes() {
+  const toast = useToast();
+  const { data, mutate } = useApi<{ id: string; name: string; preparerConfirmMode: string }[]>("/api/admin/approval-modes");
+  const [v, setV] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (data) setV(Object.fromEntries(data.map((d) => [d.id, d.preparerConfirmMode]))); }, [data]);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api("/api/admin/approval-modes", { method: "PUT", json: v });
+      toast("success", "Đã lưu chế độ xác nhận theo phòng ban");
+      mutate();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const changed = !!data?.some((d) => v[d.id] !== d.preparerConfirmMode);
+  if (!data) return <Spinner />;
+  return (
+    <Card
+      title="Chế độ xác nhận các bước trình ký"
+      subtitle="Chọn riêng cho từng phòng ban, áp dụng theo phòng ban trình ký của hồ sơ. Người có thẩm quyền vẫn xác nhận được ở mọi chế độ."
+      actions={<Button loading={busy} disabled={!changed} onClick={save}>Lưu chế độ</Button>}
+      bodyClass="p-0"
+    >
+      <div className="scroll-thin overflow-x-auto">
+        <table className="w-full min-w-[560px]">
+          <thead><tr><th className="th">Phòng ban</th><th className="th">Chế độ xác nhận</th></tr></thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.id} className="hover:bg-slate-50">
+                <td className="td font-medium">{d.name}</td>
+                <td className="td">
+                  <select className="input" value={v[d.id] ?? "0"} onChange={(e) => setV({ ...v, [d.id]: e.target.value })}>
+                    {Object.entries(PREPARER_CONFIRM_MODES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </Card>
   );

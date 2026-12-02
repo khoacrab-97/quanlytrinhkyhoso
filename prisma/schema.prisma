@@ -96,6 +96,8 @@ model Department {
   name        String
   description String?
   active      Boolean  @default(true)
+  /// Chế độ xác nhận các bước trình ký của phòng ban: "0" người có thẩm quyền tự xác nhận, "1" người lập xác nhận thay PTLQ / QLPB, "2" người lập xác nhận tất cả các bước
+  preparerConfirmMode String @default("0")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
