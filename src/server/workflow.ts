@@ -302,6 +302,10 @@ export async function performAction(documentId: string, input: ActionInput, acto
               meta: { stage: STAGES[i].code, round: doc.submissionCount },
             });
             newStatus = st;
+            const news = STAGES[i].code === STATUS.STAGE_CEO ? "Ban kiểm soát đã kiểm duyệt hồ sơ" : STAGES[i].code === STATUS.CEO_SIGNED ? "Tổng Giám Đốc đã ký hồ sơ" : null;
+            if (news) {
+              await notify(tx, { userIds: [doc.preparerId], type: "STAGE_DONE", title: news, message: `${doc.code} - ${doc.title}`, documentId: doc.id, excludeUserId: actor.id });
+            }
           }
           summary = target - cur > 1
             ? `${STAGES[target].done} (gồm ${STAGES.slice(cur + 1, target).map((s) => s.done).join(", ")})`

@@ -137,10 +137,15 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     await advance("qlpb", "STAGE_BKS");
     await advance("bks", "STAGE_CEO");
     assert.equal(await status(), "STAGE_CEO");
+    const news = (title: string) => prisma.notification.count({ where: { userId: u.lap.id, documentId: ids.doc, type: "STAGE_DONE", title } });
+    assert.equal(await news("Ban kiểm soát đã kiểm duyệt hồ sơ"), 1, "người lập được báo BKS đã kiểm duyệt");
+    assert.equal(await prisma.notification.count({ where: { userId: u.lap.id, documentId: ids.doc, type: "RETURN" } }), 1, "người lập đã được báo khi BKS trả về");
     await assert.rejects(() => performAction(ids.doc, { action: "submit", withdrawPending: true }, u.lap), /không được rút về/);
     await assert.rejects(() => advance("lap", "CEO_SIGNED"), /Chỉ Ban kiểm soát/);
     await assert.rejects(() => advance("qlpb", "CEO_SIGNED"), /Chỉ Ban kiểm soát/);
     await advance("bks", "CEO_SIGNED");
+    assert.equal(await news("Tổng Giám Đốc đã ký hồ sơ"), 1, "người lập được báo TGĐ đã ký");
+    assert.equal(await prisma.notification.count({ where: { userId: u.qlpb.id, documentId: ids.doc, type: "STAGE_DONE" } }), 0, "chỉ báo người lập");
     const d = await prisma.document.findUniqueOrThrow({ where: { id: ids.doc }, include: { status: true } });
     assert.equal(d.status.code, "CEO_SIGNED");
     assert.ok(d.approvedAt);

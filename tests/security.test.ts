@@ -2,7 +2,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { INLINE_MIME, mimeFromName } from "../src/server/storage";
-import { signSession, verifySession } from "../src/lib/token";
+import { decodeJwt } from "jose";
+import { sessionCookieOptions, signSession, verifySession } from "../src/lib/token";
 import { documentScopeWhere } from "../src/server/scope";
 
 process.env.AUTH_SECRET ||= "test-secret-test-secret-test-secret-1234";
@@ -43,5 +44,12 @@ describe("Phiên đăng nhập", () => {
   test("Token mang phiên bản phiên để thu hồi được", async () => {
     const t = await signSession({ sub: "u1", role: "STAFF", name: "A", ver: 3 });
     assert.equal((await verifySession(t))?.ver, 3);
+  });
+
+  test("Lưu đăng nhập 7 ngày tính từ lúc đăng nhập", async () => {
+    const t = await signSession({ sub: "u1", role: "STAFF", name: "A", ver: 0 });
+    const { iat, exp } = decodeJwt(t);
+    assert.equal(exp! - iat!, 7 * 24 * 3600, "token hết hạn sau đúng 7 ngày");
+    assert.equal(sessionCookieOptions().maxAge, 7 * 24 * 3600, "cookie lưu trên máy 7 ngày");
   });
 });

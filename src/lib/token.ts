@@ -2,7 +2,8 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export const SESSION_COOKIE = "qltk_session";
-export const SESSION_HOURS = 10;
+/** Phiên đăng nhập lưu trên máy 7 ngày tính từ lúc đăng nhập, hết hạn thì phải đăng nhập lại */
+export const SESSION_HOURS = 7 * 24;
 
 /** ver = User.sessionVersion lúc cấp phiên; lệch với CSDL thì phiên bị coi là đã thu hồi */
 export type SessionPayload = { sub: string; role: string; name: string; ver: number };
