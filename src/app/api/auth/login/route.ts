@@ -32,9 +32,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Tên đăng nhập hoặc mật khẩu không đúng" }, { status: 401 });
     }
     attempts.delete(keys.ip);
-    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    // Mỗi tài khoản chỉ đăng nhập một nơi: tăng phiên bản phiên -> phiên đang mở ở máy khác bị thu hồi (tự đăng xuất)
+    const { sessionVersion } = await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), sessionVersion: { increment: 1 } }, select: { sessionVersion: true } });
     await audit({ userId: user.id, action: "auth.login", entity: "User", entityId: user.id, ip });
-    const token = await signSession({ sub: user.id, role: user.role, name: user.fullName, ver: user.sessionVersion });
+    const token = await signSession({ sub: user.id, role: user.role, name: user.fullName, ver: sessionVersion });
     const res = NextResponse.json({ ok: true });
     res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
     return res;
