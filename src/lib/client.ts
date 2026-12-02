@@ -56,9 +56,12 @@ export async function download(url: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+/** Loại hồ sơ dùng được cho phòng ban: loại dùng chung hoặc loại của phòng ban đó (chưa chọn phòng ban: mọi loại) */
+export const typeFitsDept = (t: { departmentId: string | null }, deptId: string) => !deptId || !t.departmentId || t.departmentId === deptId;
+
 export type Lookups = {
   projects: { id: string; code: string; name: string; investor: string | null; investorId: string | null; partnerIds: string[] }[];
-  types: { id: string; code: string; name: string }[];
+  types: { id: string; code: string; name: string; departmentId: string | null }[];
   departments: { id: string; code: string; name: string; divisions: { id: string; name: string }[] }[];
   users: { id: string; fullName: string; departmentId: string | null; divisionId: string | null; position: string | null; role: string; isRelatedPerson: boolean; isDeptManager: boolean }[];
   contractors: { id: string; code: string; name: string; kind: "INVESTOR" | "SUPPLIER" | "SUBCONTRACTOR" }[];

@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Printer, Save } from "lucide-react";
-import { api, useLookups } from "@/lib/client";
+import { api, typeFitsDept, useLookups } from "@/lib/client";
 import { toInputDate } from "@/lib/dates";
 import { Button, Card, ErrorBox, Field, Select, Spinner, useToast } from "./ui";
 
@@ -74,7 +74,7 @@ export function DocumentForm({ initial, id }: { initial?: Partial<DocFormValue>;
           </Field>
           <Field label="Số hồ sơ / số hiệu văn bản"><input className="input" value={v.docNumber} onChange={(e) => set("docNumber", e.target.value)} /></Field>
           <Field label="Loại hồ sơ" required>
-            <Select value={v.typeId} onChange={(e) => set("typeId", e.target.value)} placeholder="— Chọn loại hồ sơ —" options={lk.types.map((t) => ({ value: t.id, label: t.name }))} />
+            <Select value={v.typeId} onChange={(e) => set("typeId", e.target.value)} placeholder="— Chọn loại hồ sơ —" options={lk.types.filter((t) => t.id === v.typeId || typeFitsDept(t, v.departmentId)).map((t) => ({ value: t.id, label: t.name }))} />
           </Field>
           <Field label="Công trình / dự án" required>
             <Select value={v.projectId} onChange={(e) => setV((x) => ({ ...x, projectId: e.target.value, contractorId: "" }))} placeholder={!v.projectId && v.projectText ? `${v.projectText} (nhập tay, ngoài danh mục)` : "— Chọn công trình —"} options={lk.projects.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` }))} />
@@ -91,7 +91,7 @@ export function DocumentForm({ initial, id }: { initial?: Partial<DocFormValue>;
       <Card title="Phòng ban & người lập">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Field label="Phòng ban trình ký" required hint="Mặc định theo phòng ban của người lập">
-            <Select value={v.departmentId} onChange={(e) => set("departmentId", e.target.value)} placeholder="— Chọn bộ phận —" options={lk.departments.map((d) => ({ value: d.id, label: d.name }))} />
+            <Select value={v.departmentId} onChange={(e) => { const d = e.target.value; setV((x) => ({ ...x, departmentId: d, typeId: lk.types.some((t) => t.id === x.typeId && typeFitsDept(t, d)) ? x.typeId : "" })); }} placeholder="— Chọn bộ phận —" options={lk.departments.map((d) => ({ value: d.id, label: d.name }))} />
           </Field>
           <Field label="Người lập (chịu trách nhiệm)" required><Select value={v.preparerId} onChange={(e) => set("preparerId", e.target.value)} placeholder="— Chọn —" options={users} /></Field>
           <Field label="Người trình ký" hint="Bỏ trống: người thực hiện thao tác trình ký"><Select value={v.submitterId} onChange={(e) => set("submitterId", e.target.value)} placeholder="— Chưa xác định —" options={users} /></Field>

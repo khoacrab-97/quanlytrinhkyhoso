@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { Save } from "lucide-react";
-import { api, useApi, useLookups } from "@/lib/client";
+import { api, typeFitsDept, useApi, useLookups } from "@/lib/client";
 import { toInputDate } from "@/lib/dates";
 import { SigningSheet, type SheetContent } from "./SigningSheet";
 import { useMe } from "./AppShell";
@@ -132,7 +132,8 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   }, [dirty]);
 
   if (!lk) return <Spinner />;
-  const typeOpts: Opt[] = lk.types.map((t) => ({ value: t.id, label: t.name, name: t.name }));
+  // Loại hồ sơ theo phòng ban trình ký (loại dùng chung và loại của phòng ban)
+  const typeOpts: Opt[] = lk.types.filter((t) => t.id === nd.typeId || typeFitsDept(t, nd.departmentId)).map((t) => ({ value: t.id, label: t.name, name: t.name }));
   const projectOpts: Opt[] = lk.projects.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}`, name: p.name }));
   const deptOpts: Opt[] = lk.departments.map((d) => ({ value: d.id, label: d.name, name: d.name }));
   const contractorOpts: Opt[] = lk.contractors.map((t) => ({ value: t.id, label: t.name, name: t.name }));
@@ -173,6 +174,8 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
     if (k === "departmentId") {
       const d = lk.departments.find((x) => x.id === v);
       if (d) setC((x) => ({ ...x, departmentName: d.name }));
+      // Đổi phòng ban: bỏ loại hồ sơ không thuộc phòng ban mới
+      setNd((x) => (lk.types.some((t) => t.id === x.typeId && typeFitsDept(t, v)) ? x : { ...x, typeId: "" }));
     }
     if (k === "contractorId") {
       const t = lk.contractors.find((x) => x.id === v);
