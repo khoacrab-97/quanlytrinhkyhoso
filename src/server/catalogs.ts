@@ -76,10 +76,11 @@ export const CATALOGS: Record<string, Cfg> = {
   documentTypes: {
     label: "Loại hồ sơ",
     model: () => m(prisma.documentType),
-    schema: z.object({ code, name: str(300), description: optStr(), active: z.boolean().default(true) }),
-    include: { createdBy: { select: { id: true, fullName: true } }, _count: { select: { documents: true } } },
+    schema: z.object({ code, name: str(300), departmentId: optId, description: optStr(), active: z.boolean().default(true) }),
+    include: { createdBy: { select: { id: true, fullName: true } }, department: { select: { id: true, name: true } }, _count: { select: { documents: true } } },
     orderBy: { code: "asc" },
     search: ["code", "name"],
+    filterKeys: ["departmentId"],
   },
   departments: {
     label: "Bộ phận",

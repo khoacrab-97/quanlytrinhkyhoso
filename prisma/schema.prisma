@@ -110,6 +110,7 @@ model Department {
   activities       DocumentActivity[]
   returnsFrom      DocumentReturn[]   @relation("ReturnFromDept")
   returnsTo        DocumentReturn[]   @relation("ReturnToDept")
+  documentTypes    DocumentType[]
 }
 
 /// Khối thuộc phòng ban (vd Phòng Dự án: Khối Phát triển dự án, Khối Thi công dự án). Mỗi khối có Phụ trách liên quan riêng; trên các khối là 1 Quản lý phòng ban.
@@ -292,6 +293,9 @@ model DocumentType {
   description    String?
   /// Thời gian xử lý tiêu chuẩn toàn hồ sơ (ngày) - dùng để tính hạn xử lý mặc định
   defaultSlaDays Int       @default(7)
+  /// Phòng ban sử dụng loại hồ sơ này (trống: dùng chung cho mọi phòng ban)
+  departmentId   String?
+  department     Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   workflowId     String?
   workflow       Workflow? @relation(fields: [workflowId], references: [id])
   active         Boolean   @default(true)

@@ -12,8 +12,9 @@ import { useMe } from "@/components/AppShell";
 type Any = any;
 type FieldDef = { key: string; label: string; type?: "text" | "number" | "select" | "bool" | "color" | "date" | "textarea" | "tags" | "multi"; required?: boolean; options?: (lk: Any) => { value: string; label: string }[]; hint?: string; full?: boolean };
 type Col = { label: string; render: (r: Any) => ReactNode };
-/** tabs: lọc danh sách theo một trường (vd phân loại CĐT / NCC / Thầu phụ) */
-type Def = { label: string; desc: string; fields: FieldDef[]; cols: Col[]; defaults?: Record<string, unknown>; tabs?: { key: string; options: { value: string; label: string }[] } };
+type Opt = { value: string; label: string };
+/** tabs: lọc danh sách theo một trường (vd phân loại CĐT / NCC / Thầu phụ, phòng ban của loại hồ sơ) */
+type Def = { label: string; desc: string; fields: FieldDef[]; cols: Col[]; defaults?: Record<string, unknown>; tabs?: { key: string; options: Opt[] | ((lk: Any) => Opt[]) } };
 
 const PARTNER_KINDS = [{ value: "INVESTOR", label: "Chủ đầu tư" }, { value: "SUPPLIER", label: "Nhà cung cấp" }, { value: "SUBCONTRACTOR", label: "Thầu phụ" }];
 
@@ -21,6 +22,8 @@ const activeCol: Col = { label: "Trạng thái", render: (r) => (r.active ? <Bad
 /** Người thêm mục (5 danh mục được ủy quyền) */
 const createdByCol: Col = { label: "Được thêm bởi", render: (r) => r.createdBy?.fullName ?? <span className="text-slate-400">—</span> };
 const usage = (k: string, label = "Đang dùng") => ({ label, render: (r: Any) => r._count?.[k] ?? 0 });
+/** Phòng ban lập hồ sơ (bỏ phòng Quản trị và Ban kiểm soát) */
+const docDepartments = (lk: Any): Opt[] => lk.departments.filter((d: Any) => d.code !== "ADMIN" && d.code !== "BKS").map((d: Any) => ({ value: d.id, label: d.name }));
 
 export const DEFS: Record<string, Def> = {
   projects: {
@@ -37,9 +40,11 @@ export const DEFS: Record<string, Def> = {
     label: "Loại hồ sơ", desc: "Phân loại hồ sơ trình ký",
     fields: [
       { key: "code", label: "Mã loại", required: true }, { key: "name", label: "Tên loại hồ sơ", required: true },
+      { key: "departmentId", label: "Phòng ban", type: "select", options: docDepartments, hint: "Nhóm hồ sơ trình của phòng ban. Để trống: dùng chung cho mọi phòng ban" },
       { key: "description", label: "Mô tả", type: "textarea", full: true }, { key: "active", label: "Đang sử dụng", type: "bool" },
     ],
-    cols: [{ label: "Mã", render: (r) => <b>{r.code}</b> }, { label: "Tên loại", render: (r) => r.name }, usage("documents", "Số HS"), createdByCol, activeCol],
+    cols: [{ label: "Mã", render: (r) => <b>{r.code}</b> }, { label: "Tên loại", render: (r) => r.name }, { label: "Phòng ban", render: (r) => r.department?.name ?? <span className="text-slate-400">Dùng chung</span> }, usage("documents", "Số HS"), createdByCol, activeCol],
+    tabs: { key: "departmentId", options: docDepartments },
   },
   departments: {
     label: "Bộ phận", desc: "Phòng ban, ban chỉ huy, bộ phận tham gia lập và xử lý hồ sơ",
@@ -195,7 +200,8 @@ export function CatalogTable({ entity, canEdit, canAdd = true }: { entity: strin
   const def = DEFS[entity];
   const qs = new URLSearchParams({ ...(q ? { q } : {}), ...(def.tabs && tab ? { [def.tabs.key]: tab } : {}) }).toString();
   const { data, error, mutate, isLoading } = useApi<Any[]>(`/api/catalogs/${entity}${qs ? `?${qs}` : ""}`);
-  const { mutate: mutLk } = useLookups();
+  const { data: lk, mutate: mutLk } = useLookups();
+  const tabOpts = typeof def.tabs?.options === "function" ? (lk ? def.tabs.options(lk) : []) : def.tabs?.options ?? [];
   const refresh = () => { mutate(); mutLk(); };
 
   const toggle = async (r: Any) => {
@@ -236,7 +242,7 @@ export function CatalogTable({ entity, canEdit, canAdd = true }: { entity: strin
       >
         {def.tabs && (
           <div className="flex flex-wrap gap-1 border-b border-slate-200 px-4 py-2">
-            {[{ value: "", label: "Tất cả" }, ...def.tabs.options].map((o) => (
+            {[{ value: "", label: "Tất cả" }, ...tabOpts].map((o) => (
               <button key={o.value} className={`rounded-md px-3 py-1 text-sm ${tab === o.value ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-100"}`} onClick={() => setTab(o.value)}>{o.label}</button>
             ))}
           </div>
