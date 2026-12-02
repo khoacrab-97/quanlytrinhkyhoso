@@ -37,8 +37,8 @@ export function DocumentForm({ initial, id }: { initial?: Partial<DocFormValue>;
   if (isLoading || !lk) return <Spinner />;
   const set = <K extends keyof DocFormValue>(k: K, val: DocFormValue[K]) => setV((x) => ({ ...x, [k]: val }));
   const project = lk.projects.find((p) => p.id === v.projectId);
-  // Dự án có gắn đối tác thì chỉ chọn trong danh sách đối tác của dự án
-  const partners = project?.partnerIds.length ? lk.contractors.filter((c) => project.partnerIds.includes(c.id)) : lk.contractors;
+  // Dự án có gắn đối tác thì chỉ chọn Chủ đầu tư của dự án và các đối tác (NCC / thầu phụ) của dự án
+  const partners = project?.partnerIds.length ? lk.contractors.filter((c) => c.id === project.investorId || project.partnerIds.includes(c.id)) : lk.contractors;
 
   const submit = async (mode: "draft" | "form") => {
     setBusy(mode);

@@ -52,12 +52,17 @@ export const CATALOGS: Record<string, Cfg> = {
     }),
     // Chủ đầu tư phải thuộc danh mục CĐT (loại Chủ đầu tư); lưu kèm tên để hiển thị
     beforeSave: async (data) => {
+      // Danh sách đối tác của dự án chỉ gồm NCC / thầu phụ (Chủ đầu tư chọn ở ô Chủ đầu tư)
+      if (Array.isArray(data.partnerIds) && data.partnerIds.length) {
+        const keep = await prisma.contractor.findMany({ where: { id: { in: data.partnerIds as string[] }, kind: { not: "INVESTOR" } }, select: { id: true } });
+        data.partnerIds = keep.map((c) => c.id);
+      }
       if (!data.investorId) { data.investor = null; return; }
       const inv = await prisma.contractor.findUnique({ where: { id: data.investorId as string }, select: { name: true, kind: true } });
       if (!inv || inv.kind !== "INVESTOR") throw new AppErrorLite(400, "Chủ đầu tư phải chọn trong danh mục CĐT (loại Chủ đầu tư)");
       data.investor = inv.name;
     },
-    include: { createdBy: { select: { id: true, fullName: true } }, partners: { select: { contractorId: true, contractor: { select: { name: true } } } }, _count: { select: { documents: true, members: true } } },
+    include: { createdBy: { select: { id: true, fullName: true } }, partners: { select: { contractorId: true, contractor: { select: { name: true, kind: true } } } }, _count: { select: { documents: true, members: true } } },
     toData: ({ partnerIds, ...rest }, isUpdate) => ({
       ...rest,
       partners: {
