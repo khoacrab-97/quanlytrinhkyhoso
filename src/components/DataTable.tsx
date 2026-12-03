@@ -151,7 +151,7 @@ export function DataTable<T>({
                   return (
                     <td
                       key={c.id}
-                      className={cx("td truncate", pinned && "sticky z-[5] bg-white group-hover:bg-blue-50")}
+                      className={cx("td whitespace-normal break-words", pinned && "sticky z-[5] bg-white group-hover:bg-blue-50")}
                       style={{ width: c.column.getSize(), maxWidth: c.column.getSize(), left: pinned ? leftOffsets[c.column.id] : undefined }}
                     >
                       {flexRender(c.column.columnDef.cell, c.getContext()) as ReactNode}

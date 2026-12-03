@@ -132,7 +132,7 @@ function DocumentsInner() {
   };
 
   const columns = useMemo(() => [
-    { id: "code", header: "Mã hồ sơ", size: 158, meta: { sortKey: "code", label: "Mã hồ sơ" }, enableHiding: false,
+    { id: "code", header: "Mã hồ sơ", size: 190, meta: { sortKey: "code", label: "Mã hồ sơ" }, enableHiding: false,
       cell: ({ row }: { row: { original: Row } }) => <Link href={`/documents/${row.original.id}`} className="font-semibold text-brand-600 hover:underline">{row.original.code}</Link> },
     { id: "title", header: "Tên hồ sơ", size: 320, meta: { sortKey: "title", label: "Tên hồ sơ" },
       cell: ({ row }: { row: { original: Row } }) => (
@@ -147,9 +147,9 @@ function DocumentsInner() {
     { id: "contractor", header: "CĐT / NCC / thầu phụ", size: 200, meta: { label: "CĐT / NCC / thầu phụ" }, accessorFn: (r: Row) => r.contractor?.name ?? "" },
     { id: "department", header: "Phòng ban trình", size: 170, meta: { label: "Phòng ban trình" }, accessorFn: (r: Row) => r.department.name },
     { id: "preparer", header: "Người lập", size: 150, meta: { label: "Người lập" }, accessorFn: (r: Row) => r.preparer.fullName },
-    { id: "preparedDate", header: "Ngày lập", size: 100, meta: { sortKey: "preparedDate", label: "Ngày lập" }, accessorFn: (r: Row) => fmtDate(r.preparedDate) },
-    { id: "firstSubmittedAt", header: "Nộp lần đầu", size: 105, meta: { sortKey: "firstSubmittedAt", label: "Nộp lần đầu" }, accessorFn: (r: Row) => fmtDate(r.firstSubmittedAt) },
-    { id: "approvedAt", header: "TGĐ đã ký", size: 105, meta: { sortKey: "approvedAt", label: "TGĐ đã ký" }, accessorFn: (r: Row) => fmtDate(r.approvedAt) },
+    { id: "preparedDate", header: "Ngày lập", size: 110, meta: { sortKey: "preparedDate", label: "Ngày lập" }, accessorFn: (r: Row) => fmtDate(r.preparedDate) },
+    { id: "firstSubmittedAt", header: "Nộp lần đầu", size: 110, meta: { sortKey: "firstSubmittedAt", label: "Nộp lần đầu" }, accessorFn: (r: Row) => fmtDate(r.firstSubmittedAt) },
+    { id: "approvedAt", header: "TGĐ đã ký", size: 110, meta: { sortKey: "approvedAt", label: "TGĐ đã ký" }, accessorFn: (r: Row) => fmtDate(r.approvedAt) },
     { id: "status", header: "Giai đoạn / trạng thái", size: 190, meta: { label: "Giai đoạn / trạng thái" },
       cell: ({ row }: { row: { original: Row } }) => <StatusBadge status={row.original.status} /> },
     { id: "submissionCount", header: "Lần in nộp", size: 90, meta: { sortKey: "submissionCount", label: "Số lần in nộp" }, accessorFn: (r: Row) => r.submissionCount },
@@ -157,7 +157,7 @@ function DocumentsInner() {
       cell: ({ row }: { row: { original: Row } }) => (row.original.returnCount ? <Badge tone="red">{row.original.returnCount}</Badge> : <span className="text-slate-400">0</span>) },
     { id: "priority", header: "Ưu tiên", size: 90, meta: { sortKey: "priority", label: "Ưu tiên" }, accessorFn: (r: Row) => PRIORITY_LABELS[r.priority] },
     { id: "notes", header: "Ghi chú", size: 200, meta: { label: "Ghi chú" }, accessorFn: (r: Row) => r.notes ?? "" },
-    { id: "actions", header: "", size: 124, meta: { label: "Thao tác" }, enableHiding: false,
+    { id: "actions", header: "", size: 136, meta: { label: "Thao tác" }, enableHiding: false,
       cell: ({ row }: { row: { original: Row } }) => (
         <div className="flex gap-0.5">
           <Link href={`/documents/${row.original.id}`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" title="Xem chi tiết"><Eye className="h-4 w-4" /></Link>
