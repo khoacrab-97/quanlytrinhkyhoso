@@ -47,6 +47,18 @@ async function docsWithText(tx: Tx, kind: OffCatalogKind, text: string) {
   return rows.filter((d) => same(d[TEXT[kind]], text));
 }
 
+/** Chủ đầu tư ghi trên phiếu trình ký mới nhất của hồ sơ (không có phiếu: CĐT / NCC của hồ sơ), kèm mục CĐT khớp tên trong danh mục */
+async function investorOf(documentId: string, investors: { id: string; name: string }[]) {
+  const d = await prisma.document.findUnique({
+    where: { id: documentId },
+    select: { contractorText: true, contractor: { select: { name: true } }, signingForms: { orderBy: { createdAt: "desc" }, take: 1, select: { content: true } } },
+  });
+  const fromForm = (d?.signingForms[0]?.content as { partnerName?: string } | undefined)?.partnerName?.trim();
+  const name = fromForm || d?.contractor?.name || d?.contractorText?.trim();
+  if (!name) return null;
+  return { name, id: investors.find((x) => same(x.name, name))?.id ?? null };
+}
+
 /** Tên đã ghi nhận, chờ Quản trị viên xem xét (bỏ tên đã được thêm vào danh mục bằng cách khác) */
 export async function listOffCatalog() {
   const rows = await prisma.offCatalogName.findMany({
@@ -55,6 +67,7 @@ export async function listOffCatalog() {
     orderBy: { createdAt: "desc" },
   });
   const catalog = { project: await catalogNames(prisma, "project"), contractor: await catalogNames(prisma, "contractor") };
+  const investors = await prisma.contractor.findMany({ where: { kind: "INVESTOR" }, select: { id: true, name: true } });
   const out = [];
   for (const r of rows) {
     const kind = r.kind as OffCatalogKind;
@@ -62,7 +75,10 @@ export async function listOffCatalog() {
     // Hồ sơ đang mang tên này; tên chỉ gõ trên phiếu trình ký thì hiện hồ sơ ghi nhận lần đầu
     const docs = await docsWithText(prisma, kind, r.name);
     if (r.document && !docs.some((d) => d.id === r.document!.id)) docs.unshift({ ...r.document, contractorText: null });
-    out.push({ id: r.id, kind, name: r.name, createdAt: r.createdAt, docs: docs.map((d) => ({ id: d.id, code: d.code, project: d.project?.name ?? d.projectText })) });
+    // Công trình: Chủ đầu tư theo phiếu trình ký của hồ sơ ghi nhận (điền sẵn khi thêm vào danh mục)
+    const src = r.document?.id ?? docs[0]?.id;
+    const investor = kind === "project" && src ? await investorOf(src, investors) : null;
+    out.push({ id: r.id, kind, name: r.name, createdAt: r.createdAt, investor, docs: docs.map((d) => ({ id: d.id, code: d.code, project: d.project?.name ?? d.projectText })) });
   }
   return out;
 }

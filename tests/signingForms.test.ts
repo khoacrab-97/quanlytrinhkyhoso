@@ -240,6 +240,7 @@ describe("Tên ngoài danh mục", () => {
     const row = async (name: string) => (await listOffCatalog()).find((r) => r.name.toLowerCase() === name.toLowerCase());
     const ids: string[] = [];
     let projectId = "";
+    let investorId = "";
     try {
       ids.push((await mk(projectName, partnerName)).documentId);
       assert.equal(await notes(projectName), admins, "công trình mới: báo mọi Quản trị viên");
@@ -249,6 +250,10 @@ describe("Tên ngoài danh mục", () => {
       assert.equal(await notes(projectName.toUpperCase()), 0);
       assert.equal((await row(projectName))?.docs.length, 2, "liệt kê các hồ sơ mang tên này");
       // Quản trị viên thêm vào danh mục rồi gán: cả 2 hồ sơ chuyển sang công trình trong danh mục, tên hết chờ xem xét
+      // Công trình: Chủ đầu tư lấy theo phiếu trình ký; khớp mục CĐT trong danh mục thì kèm id để điền sẵn
+      assert.deepEqual((await row(projectName))?.investor, { name: partnerName, id: null });
+      investorId = (await prisma.contractor.create({ data: { code: `TEST-OC-${tag}`, name: partnerName, kind: "INVESTOR" } })).id;
+      assert.deepEqual((await row(projectName))?.investor, { name: partnerName, id: investorId });
       const rowId = (await row(projectName))!.id;
       projectId = (await prisma.project.create({ data: { code: `TEST-OC-${tag}`, name: projectName } })).id;
       assert.equal((await resolveOffCatalog({ id: rowId, targetId: projectId }, me.id)).updated, 2);
@@ -259,6 +264,7 @@ describe("Tên ngoài danh mục", () => {
       await prisma.document.deleteMany({ where: { id: { in: ids } } });
       await prisma.offCatalogName.deleteMany({ where: { name: { in: [projectName, partnerName] } } });
       if (projectId) await prisma.project.delete({ where: { id: projectId } });
+      if (investorId) await prisma.contractor.delete({ where: { id: investorId } });
     }
   });
 

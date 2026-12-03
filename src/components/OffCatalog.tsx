@@ -11,7 +11,8 @@ import { Button, Card, ErrorBox, Select, Spinner, useToast } from "@/components/
 import { CatalogEditor } from "@/components/CatalogManager";
 
 type Kind = "project" | "contractor";
-type Row = { id: string; kind: Kind; name: string; createdAt: string; docs: { id: string; code: string; project: string | null }[] };
+/** investor: Chủ đầu tư ghi trên phiếu trình ký (công trình), id khi khớp mục CĐT trong danh mục */
+type Row = { id: string; kind: Kind; name: string; createdAt: string; investor: { name: string; id: string | null } | null; docs: { id: string; code: string; project: string | null }[] };
 
 const SECTIONS: { kind: Kind; title: string; entity: string }[] = [
   { kind: "project", title: "Công trình / dự án", entity: "projects" },
@@ -83,7 +84,10 @@ export function OffCatalogReview() {
         <CatalogEditor
           entity={adding.kind === "project" ? "projects" : "contractors"}
           row={null}
-          initial={{ name: adding.name }}
+          initial={{ name: adding.name, ...(adding.investor?.id ? { investorId: adding.investor.id } : {}) }}
+          note={adding.investor && (adding.investor.id
+            ? <>Chủ đầu tư lấy theo phiếu trình ký: <b>{adding.investor.name}</b>. Kiểm tra, điều chỉnh nếu cần.</>
+            : <>Phiếu trình ký ghi CĐT / đối tác: <b>{adding.investor.name}</b> (không có trong danh mục Chủ đầu tư). Chọn Chủ đầu tư phù hợp, hoặc thêm vào tab CĐT / NCC / thầu phụ trước.</>)}
           onClose={() => setAdding(null)}
           onSaved={(saved) => saved?.id && link(adding, saved.id)}
         />

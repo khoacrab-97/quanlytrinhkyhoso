@@ -112,8 +112,8 @@ export const DEFS: Record<string, Def> = {
   },
 };
 
-/** onSaved nhận mục vừa lưu (vd gán tên nhập tay ngoài danh mục vào mục vừa thêm) */
-export function CatalogEditor({ entity, row, initial, onClose, onSaved }: { entity: string; row: Any | null; initial?: Record<string, unknown>; onClose: () => void; onSaved: (saved: Any) => void }) {
+/** onSaved nhận mục vừa lưu (vd gán tên nhập tay ngoài danh mục vào mục vừa thêm); note: ghi chú hiện đầu form */
+export function CatalogEditor({ entity, row, initial, note, onClose, onSaved }: { entity: string; row: Any | null; initial?: Record<string, unknown>; note?: ReactNode; onClose: () => void; onSaved: (saved: Any) => void }) {
   const def = DEFS[entity];
   const toast = useToast();
   const { data: lk } = useLookups();
@@ -152,6 +152,7 @@ export function CatalogEditor({ entity, row, initial, onClose, onSaved }: { enti
   };
   return (
     <Modal open onClose={onClose} title={`${row ? "Sửa" : "Thêm"} ${def.label.toLowerCase()}`} footer={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button loading={busy} onClick={save}>Lưu</Button></>}>
+      {note && <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{note}</p>}
       <div className="grid gap-3 md:grid-cols-2">
         {def.fields.map((f) => (
           <Field key={f.key} label={f.label} required={f.required} hint={f.hint} className={f.full || f.type === "textarea" ? "md:col-span-2" : ""}>
