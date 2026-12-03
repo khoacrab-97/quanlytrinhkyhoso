@@ -50,8 +50,10 @@ export const CATALOGS: Record<string, Cfg> = {
       code, name: str(300), investorId: optId, location: optStr(300), startDate: optDate, endDate: optDate, description: optStr(2000),
       partnerIds: z.array(z.string().min(1)).default([]), active: z.boolean().default(true),
     }),
-    // Chủ đầu tư phải thuộc danh mục CĐT (loại Chủ đầu tư); lưu kèm tên để hiển thị
-    beforeSave: async (data) => {
+    // Chủ đầu tư phải thuộc danh mục CĐT (loại Chủ đầu tư); lưu kèm tên để hiển thị.
+    // Thêm mới bắt buộc chọn Chủ đầu tư (công trình cũ chưa có Chủ đầu tư vẫn sửa / ngừng dùng được)
+    beforeSave: async (data, existing) => {
+      if (!existing && !data.investorId) throw new AppErrorLite(400, "Chọn Chủ đầu tư cho công trình");
       // Danh sách đối tác của dự án chỉ gồm NCC / thầu phụ (Chủ đầu tư chọn ở ô Chủ đầu tư)
       if (Array.isArray(data.partnerIds) && data.partnerIds.length) {
         const keep = await prisma.contractor.findMany({ where: { id: { in: data.partnerIds as string[] }, kind: { not: "INVESTOR" } }, select: { id: true } });

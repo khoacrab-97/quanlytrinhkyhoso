@@ -30,7 +30,7 @@ export const DEFS: Record<string, Def> = {
     label: "Công trình / dự án", desc: "Danh sách công trình, dự án mà hồ sơ trình ký thuộc về",
     fields: [
       { key: "code", label: "Mã công trình", required: true }, { key: "name", label: "Tên công trình", required: true, full: true },
-      { key: "investorId", label: "Chủ đầu tư", type: "select", options: (lk) => lk.contractors.filter((c: Any) => c.kind === "INVESTOR").map((c: Any) => ({ value: c.id, label: c.name })), hint: "Chọn từ tab CĐT / NCC / thầu phụ (phân loại Chủ đầu tư). Tự điền vào phiếu trình ký khi chọn dự án" }, { key: "location", label: "Địa điểm" },
+      { key: "investorId", label: "Chủ đầu tư", type: "select", required: true, options: (lk) => lk.contractors.filter((c: Any) => c.kind === "INVESTOR").map((c: Any) => ({ value: c.id, label: c.name })), hint: "Chọn từ tab CĐT / NCC / thầu phụ (phân loại Chủ đầu tư). Tự điền vào phiếu trình ký khi chọn dự án" }, { key: "location", label: "Địa điểm" },
       { key: "partnerIds", label: "NCC / thầu phụ của dự án", type: "multi", full: true, options: (lk) => lk.contractors.filter((c: Any) => c.kind !== "INVESTOR").map((c: Any) => ({ value: c.id, label: c.name })), hint: "Chủ đầu tư đã chọn ở ô Chủ đầu tư phía trên, không cần chọn lại" },
       { key: "description", label: "Mô tả", type: "textarea", full: true }, { key: "active", label: "Đang sử dụng", type: "bool" },
     ],
