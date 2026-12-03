@@ -102,11 +102,11 @@ export default function FormsPage() {
               {data?.rows.map((r) => (
                 <tr key={r.id} className="hover:bg-slate-50">
                   <td className="td whitespace-nowrap"><Link className="font-semibold text-brand-600 hover:underline" href={`/forms/${r.id}`}>{r.code}</Link></td>
-                  <td className="td max-w-sm"><p className="truncate" title={r.content.docTitle}>{r.content.docTitle}</p><p className="text-xs text-slate-400">{r.content.departmentName}</p></td>
+                  <td className="td max-w-sm"><p title={r.content.docTitle}>{r.content.docTitle}</p><p className="text-xs text-slate-400">{r.content.departmentName}</p></td>
                   <td className="td"><Link className="text-brand-600 hover:underline" href={`/documents/${r.document.id}`}>{r.document.code}</Link><span className="ml-1 text-xs text-slate-400">{r.document.project?.code ?? r.document.projectText}</span></td>
                   <td className="td">
                     {r.status === "DRAFT" ? <Badge tone="orange">Đang soạn</Badge> : r.resubmitNo ? <Badge tone="red">Trình lần {r.resubmitNo + 1}</Badge> : <Badge tone="blue">Lần đầu</Badge>}
-                    {r.resubmitReason && <p className="mt-0.5 max-w-[220px] truncate text-xs text-slate-500" title={r.resubmitReason}>{r.resubmitReason}</p>}
+                    {r.resubmitReason && <p className="mt-0.5 max-w-[220px] text-xs text-slate-500" title={r.resubmitReason}>{r.resubmitReason}</p>}
                   </td>
                   <td className="td whitespace-nowrap">{fmtDate(r.content.submitDate)}</td>
                   <td className="td whitespace-nowrap">{fmtDateTime(r.printedAt) || "—"}</td>

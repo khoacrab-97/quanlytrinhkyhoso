@@ -73,7 +73,7 @@ export default function ReturnsPage() {
                       <td className="td max-w-xs">
                         <Link onClick={(e) => e.stopPropagation()} href={`/documents/${r.document.id}`} className="font-semibold text-brand-600 hover:underline">{r.document.code}</Link>
                         <span className="ml-1 text-xs text-slate-400">({r.document.project?.code ?? r.document.projectText})</span>
-                        <p className="truncate text-xs text-slate-600" title={r.document.title}>{r.document.title}</p>
+                        <p className="text-xs text-slate-600" title={r.document.title}>{r.document.title}</p>
                         <span className="text-[11px] text-slate-400">Bị trả tổng {r.document.returnCount} lần · Lập: {r.document.preparer.fullName}</span>
                       </td>
                       <td className="td min-w-[170px]">{r.returnedByName ?? "—"}{r.fromDepartment && <p className="text-xs text-slate-400">{r.fromDepartment.name}</p>}</td>

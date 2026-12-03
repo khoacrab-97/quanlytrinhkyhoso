@@ -101,7 +101,7 @@ export default function TrackingPage() {
                     <tr key={r.id} className="hover:bg-slate-50">
                       <td className="td max-w-xs">
                         <Link className="font-semibold text-brand-600 hover:underline" href={`/documents/${r.id}`}>{r.code}</Link>
-                        <p className="truncate text-sm text-slate-700" title={r.title}>{r.title}</p>
+                        <p className="text-sm text-slate-700" title={r.title}>{r.title}</p>
                         <p className="text-xs text-slate-400">{r.project?.code ?? r.projectText} · {r.preparer.fullName}</p>
                       </td>
                       <td className="td">{r.department.name}</td>

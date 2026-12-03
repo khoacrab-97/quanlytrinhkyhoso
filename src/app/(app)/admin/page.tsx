@@ -416,7 +416,7 @@ function Data() {
                 {!hidden.rows.length && <tr><td colSpan={4} className="td py-6 text-center text-slate-400">Không có hồ sơ đã xóa</td></tr>}
                 {hidden.rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="td"><b>{r.code}</b><p className="max-w-[260px] truncate text-xs text-slate-500" title={r.title}>{r.title}</p></td>
+                    <td className="td"><b>{r.code}</b><p className="max-w-[260px] text-xs text-slate-500" title={r.title}>{r.title}</p></td>
                     <td className="td">{r.preparer.fullName}</td>
                     <td className="td">{fmtDateTime(r.deletedAt)}</td>
                     <td className="td whitespace-nowrap text-right">
@@ -453,7 +453,7 @@ function Audit() {
                     <td className="td">{r.user?.fullName ?? "—"}</td>
                     <td className="td"><code className="text-xs">{r.action}</code></td>
                     <td className="td text-xs">{r.entity}{r.entityId ? ` · ${r.entityId.slice(0, 10)}…` : ""}</td>
-                    <td className="td max-w-md truncate text-xs text-slate-500" title={JSON.stringify(r.detail)}>{r.detail ? JSON.stringify(r.detail).slice(0, 160) : ""}</td>
+                    <td className="td max-w-md break-all text-xs text-slate-500" title={JSON.stringify(r.detail)}>{r.detail ? JSON.stringify(r.detail).slice(0, 160) : ""}</td>
                     <td className="td text-xs">{r.ip}</td>
                   </tr>
                 ))}

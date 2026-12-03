@@ -129,7 +129,7 @@ export function DataTable<T>({
                         className={cx("flex w-full items-center gap-1", meta?.sortKey && onSort ? "cursor-pointer hover:text-slate-900" : "cursor-default")}
                         onClick={() => meta?.sortKey && onSort?.(meta.sortKey, sort === meta.sortKey && dir === "desc" ? "asc" : "desc")}
                       >
-                        <span className="truncate">{flexRender(h.column.columnDef.header, h.getContext())}</span>
+                        <span className="text-left">{flexRender(h.column.columnDef.header, h.getContext())}</span>
                         {sortIcon(meta?.sortKey)}
                       </button>
                       <span
