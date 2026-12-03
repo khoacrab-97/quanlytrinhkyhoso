@@ -38,6 +38,8 @@ after(async () => {
   await prisma.document.delete({ where: { id: docId } }).catch(() => {});
   await prisma.project.deleteMany({ where: { code: "TEST-SF", documents: { none: {} } } });
   await prisma.user.deleteMany({ where: { username: "test.sf.ptlq" } });
+  // Tên ngoài danh mục do các phiếu test ghi nhận
+  await prisma.offCatalogName.deleteMany({ where: { name: { in: [content.projectName, content.partnerName, "Các công trình của CĐT test nhập tay", "CĐT test nhập tay"] } } });
   await prisma.$disconnect();
 });
 
@@ -228,13 +230,14 @@ describe("Phiếu trình ký", () => {
 });
 
 describe("Tên ngoài danh mục", () => {
-  test("tên mới báo Quản trị viên một lần; gán vào danh mục thì hồ sơ chuyển sang mục danh mục", async () => {
+  test("tên mới ghi nhận + báo Quản trị viên một lần; gán vào danh mục thì hồ sơ chuyển sang mục danh mục", async () => {
     const tag = Date.now().toString(36);
     const projectName = `CT nhập tay ${tag}`;
     const partnerName = `NCC nhập tay ${tag}`;
     const admins = await prisma.user.count({ where: { role: "ADMIN", active: true, deletedAt: null } });
     const notes = (name: string) => prisma.notification.count({ where: { type: "OFF_CATALOG", message: { contains: `"${name}"` } } });
     const mk = (p: string, c: string) => createForm({ documentId: null, newDocument: { ...newDoc!, projectId: null, contractorId: null }, content: { ...content, projectName: p, partnerName: c }, reason: null }, me);
+    const row = async (name: string) => (await listOffCatalog()).find((r) => r.name.toLowerCase() === name.toLowerCase());
     const ids: string[] = [];
     let projectId = "";
     try {
@@ -242,22 +245,38 @@ describe("Tên ngoài danh mục", () => {
       assert.equal(await notes(projectName), admins, "công trình mới: báo mọi Quản trị viên");
       assert.equal(await notes(partnerName), admins, "NCC mới: báo mọi Quản trị viên");
       // Hồ sơ khác dùng lại tên đã ghi nhận (khác hoa thường): không báo lại
-      ids.push((await mk(projectName.toUpperCase(), "Ban QLDA")).documentId);
+      ids.push((await mk(projectName.toUpperCase(), partnerName)).documentId);
       assert.equal(await notes(projectName.toUpperCase()), 0);
-      const list = await listOffCatalog();
-      assert.equal(list.find((r) => r.kind === "project" && r.name.toLowerCase() === projectName.toLowerCase())?.docs.length, 2, "gộp theo tên");
-      // Quản trị viên thêm vào danh mục rồi gán: cả 2 hồ sơ chuyển sang công trình trong danh mục
+      assert.equal((await row(projectName))?.docs.length, 2, "liệt kê các hồ sơ mang tên này");
+      // Quản trị viên thêm vào danh mục rồi gán: cả 2 hồ sơ chuyển sang công trình trong danh mục, tên hết chờ xem xét
+      const rowId = (await row(projectName))!.id;
       projectId = (await prisma.project.create({ data: { code: `TEST-OC-${tag}`, name: projectName } })).id;
-      assert.equal((await resolveOffCatalog({ kind: "project", name: projectName, targetId: projectId }, me.id)).updated, 2);
+      assert.equal((await resolveOffCatalog({ id: rowId, targetId: projectId }, me.id)).updated, 2);
       const docs = await prisma.document.findMany({ where: { id: { in: ids } } });
       assert.ok(docs.every((d) => d.projectId === projectId && d.projectText === null));
-      assert.ok(!(await listOffCatalog()).some((r) => r.kind === "project" && r.name.toLowerCase() === projectName.toLowerCase()));
-      // Tên đã có trong danh mục: không báo
-      ids.push((await mk(projectName, "Ban QLDA")).documentId);
-      assert.equal(await notes(projectName), admins);
+      assert.ok((await prisma.offCatalogName.findUniqueOrThrow({ where: { id: rowId } })).resolvedAt, "tên đã xem xét");
     } finally {
       await prisma.document.deleteMany({ where: { id: { in: ids } } });
+      await prisma.offCatalogName.deleteMany({ where: { name: { in: [projectName, partnerName] } } });
       if (projectId) await prisma.project.delete({ where: { id: projectId } });
+    }
+  });
+
+  test("tên gõ trên phiếu của hồ sơ đã có cũng được ghi nhận và báo", async () => {
+    const tag = Date.now().toString(36);
+    const partnerName = `NCC gõ trên phiếu ${tag}`;
+    try {
+      // Hồ sơ đã có (tạo kèm phiếu), sau đó sửa ô tên đối tác trên phiếu
+      const f = await createForm({ documentId: null, newDocument: newDoc, content, reason: null }, me);
+      await updateForm(me, f.id, { content: { ...content, partnerName } });
+      assert.equal(await prisma.notification.count({ where: { type: "OFF_CATALOG", message: { contains: `"${partnerName}"` } } }), await prisma.user.count({ where: { role: "ADMIN", active: true, deletedAt: null } }));
+      const r = (await listOffCatalog()).find((x) => x.name === partnerName);
+      assert.equal(r?.kind, "contractor");
+      assert.deepEqual(r?.docs.map((d) => d.id), [f.documentId], "hiện hồ sơ ghi nhận lần đầu");
+      assert.equal((await prisma.document.findUniqueOrThrow({ where: { id: f.documentId } })).contractorText, content.partnerName, "hồ sơ giữ nguyên");
+      await prisma.document.delete({ where: { id: f.documentId } });
+    } finally {
+      await prisma.offCatalogName.deleteMany({ where: { name: partnerName } });
     }
   });
 });

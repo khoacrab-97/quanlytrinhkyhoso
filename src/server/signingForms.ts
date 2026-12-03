@@ -16,6 +16,7 @@ import { canModifyDocument, documentScopeWhere } from "./scope";
 import { formatFormCode, performAction } from "./workflow";
 import { NO_WITHDRAW_STAGES, noWithdrawMessage, STAGES, stageIndex } from "@/lib/constants";
 import { approvalFor, BKS_DEPARTMENT_CODE } from "./approval";
+import { reportOffCatalog } from "./offCatalog";
 import type { CurrentUser } from "./session";
 
 const txt = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || "");
@@ -140,6 +141,8 @@ export async function createForm(input: z.infer<typeof createSchema>, user: Curr
     },
   });
   await audit({ userId: user.id, action: "form.create", entity: "SigningForm", entityId: form.id, detail: { code: form.code, document: doc.code, resubmitNo }, ip });
+  // Tên dự án / CĐT / NCC gõ trên phiếu (kể cả phiếu của hồ sơ đã có) chưa có trong danh mục: ghi nhận, báo Quản trị viên
+  await reportOffCatalog(prisma, doc, { project: input.content.projectName, contractor: input.content.partnerName });
   return form;
 }
 
@@ -222,6 +225,7 @@ export async function updateForm(user: CurrentUser, id: string, body: { content:
   requireReason(form.resubmitNo, body.reason ?? form.resubmitReason);
   await prisma.signingForm.update({ where: { id }, data: { content: body.content, resubmitReason: form.resubmitNo > 0 ? body.reason ?? form.resubmitReason : null } });
   await audit({ userId: user.id, action: "form.update", entity: "SigningForm", entityId: id, detail: body, ip });
+  await reportOffCatalog(prisma, form.document, { project: body.content.projectName, contractor: body.content.partnerName });
 }
 
 /** Phiếu đã in: cập nhật ô "Nội dung khác" (vd quản lý phụ trách kiểm tra và yêu cầu bổ sung); các ô khác giữ nguyên */

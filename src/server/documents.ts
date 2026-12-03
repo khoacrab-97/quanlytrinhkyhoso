@@ -102,7 +102,7 @@ export async function createDocument(input: DocumentInput, actor: Actor, opts: {
       },
     });
     await audit({ userId: actor.id, action: "document.create", entity: "Document", entityId: doc.id, detail: { code, title: doc.title }, ip: opts.ip }, tx);
-    await reportOffCatalog(tx, doc);
+    await reportOffCatalog(tx, doc, { project: doc.projectText, contractor: doc.contractorText });
     return doc;
   });
 }
@@ -160,7 +160,7 @@ export async function updateDocument(id: string, input: DocumentInput, actor: Ac
       },
     });
     await audit({ userId: actor.id, action: "document.update", entity: "Document", entityId: id, detail: changes, ip }, tx);
-    await reportOffCatalog(tx, doc, before);
+    await reportOffCatalog(tx, doc, { project: doc.projectText, contractor: doc.contractorText });
     return doc;
   });
 }

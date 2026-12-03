@@ -1,5 +1,6 @@
-// Tên Công trình / CĐT / NCC / thầu phụ nhập tay ngoài danh mục (lưu trên hồ sơ: projectText / contractorText).
-// Có tên mới -> báo Quản trị viên; Quản trị viên xem xét rồi thêm vào danh mục hoặc gán vào mục có sẵn (các hồ sơ mang tên đó chuyển sang mục danh mục).
+// Tên Công trình / CĐT / NCC / thầu phụ nhập tay ngoài danh mục, trên hồ sơ (projectText / contractorText) hoặc trên phiếu trình ký
+// (ô Dự án / Công trình, ô Tên Chủ đầu tư / NCC / thầu phụ). Tên mới được ghi nhận (OffCatalogName) và báo Quản trị viên;
+// Quản trị viên xem xét rồi thêm vào danh mục hoặc gán vào mục có sẵn (các hồ sơ mang tên đó chuyển sang mục danh mục).
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "./audit";
@@ -8,30 +9,28 @@ import { AppErrorLite } from "./errors";
 type Tx = Prisma.TransactionClient | PrismaClient;
 export type OffCatalogKind = "project" | "contractor";
 
+const KINDS = ["project", "contractor"] as const;
 const TEXT = { project: "projectText", contractor: "contractorText" } as const;
 const LABEL = { project: "Công trình / dự án", contractor: "CĐT / NCC / thầu phụ" } as const;
 /** So tên không phân biệt hoa thường (so trong mã: không phụ thuộc locale của CSDL với chữ có dấu) */
 const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
-/** Hồ sơ (chưa xóa) đang mang tên nhập tay */
-async function docsWithText(tx: Tx, kind: OffCatalogKind, text: string) {
-  const rows = await tx.document.findMany({ where: { deletedAt: null, [TEXT[kind]]: { not: null } }, select: { id: true, projectText: true, contractorText: true } });
-  return rows.filter((d) => same(d[TEXT[kind]], text)).map((d) => d.id);
-}
 
-/** Gọi sau khi lưu hồ sơ: tên nhập tay chưa có trong danh mục và chưa hồ sơ nào khác dùng -> thông báo Quản trị viên */
-export async function reportOffCatalog(
-  tx: Tx,
-  doc: { id: string; code: string; projectText: string | null; contractorText: string | null },
-  before?: { projectText: string | null; contractorText: string | null },
-) {
-  for (const kind of ["project", "contractor"] as const) {
-    const text = doc[TEXT[kind]]?.trim();
-    if (!text || (before && same(before[TEXT[kind]], text))) continue;
-    const names = kind === "project" ? await tx.project.findMany({ select: { name: true } }) : await tx.contractor.findMany({ select: { name: true } });
-    if (names.some((x) => same(x.name, text))) continue;
-    if ((await docsWithText(tx, kind, text)).some((id) => id !== doc.id)) continue;
+const catalogNames = (tx: Tx, kind: OffCatalogKind) =>
+  kind === "project" ? tx.project.findMany({ select: { name: true } }) : tx.contractor.findMany({ select: { name: true } });
+
+/**
+ * Gọi sau khi lưu hồ sơ / phiếu: tên chưa có trong danh mục và chưa được ghi nhận -> ghi nhận + thông báo Quản trị viên.
+ * Tên đã ghi nhận (kể cả đã xem xét) không báo lại.
+ */
+export async function reportOffCatalog(tx: Tx, doc: { id: string; code: string }, names: Partial<Record<OffCatalogKind, string | null | undefined>>) {
+  for (const kind of KINDS) {
+    const text = names[kind]?.trim();
+    if (!text) continue;
+    if ((await catalogNames(tx, kind)).some((x) => same(x.name, text))) continue;
+    const known = await tx.offCatalogName.findMany({ where: { kind }, select: { name: true } });
+    if (known.some((x) => same(x.name, text))) continue;
+    await tx.offCatalogName.create({ data: { kind, name: text, documentId: doc.id } });
     const admins = await tx.user.findMany({ where: { role: "ADMIN", active: true, deletedAt: null }, select: { id: true } });
-    if (!admins.length) continue;
     await tx.notification.createMany({
       data: admins.map((a) => ({
         userId: a.id, type: "OFF_CATALOG", documentId: doc.id, link: "/catalogs?tab=offCatalog",
@@ -42,37 +41,47 @@ export async function reportOffCatalog(
   }
 }
 
-/** Danh sách tên nhập tay đang dùng trên hồ sơ, gộp theo tên (không phân biệt hoa thường) */
-export async function listOffCatalog() {
-  const docs = await prisma.document.findMany({
-    where: { deletedAt: null, OR: [{ projectText: { not: null } }, { contractorText: { not: null } }] },
-    select: { id: true, code: true, projectText: true, contractorText: true, createdAt: true, project: { select: { name: true } } },
-    orderBy: { createdAt: "desc" },
-  });
-  const groups = new Map<string, { kind: OffCatalogKind; name: string; lastAt: Date; docs: { id: string; code: string; project: string | null }[] }>();
-  for (const d of docs) {
-    for (const kind of ["project", "contractor"] as const) {
-      const text = d[TEXT[kind]]?.trim();
-      if (!text) continue;
-      const key = `${kind}:${text.toLowerCase()}`;
-      const g = groups.get(key) ?? { kind, name: text, lastAt: d.createdAt, docs: [] };
-      g.docs.push({ id: d.id, code: d.code, project: d.project?.name ?? d.projectText });
-      groups.set(key, g);
-    }
-  }
-  return [...groups.values()];
+/** Hồ sơ (chưa xóa) đang mang tên nhập tay */
+async function docsWithText(tx: Tx, kind: OffCatalogKind, text: string) {
+  const rows = await tx.document.findMany({ where: { deletedAt: null, [TEXT[kind]]: { not: null } }, select: { id: true, code: true, projectText: true, contractorText: true, project: { select: { name: true } } } });
+  return rows.filter((d) => same(d[TEXT[kind]], text));
 }
 
-/** Quản trị viên gán tên nhập tay vào mục danh mục: mọi hồ sơ mang tên đó chuyển sang mục này */
-export async function resolveOffCatalog(input: { kind: OffCatalogKind; name: string; targetId: string }, actorId: string, ip?: string | null) {
-  const { kind, name, targetId } = input;
+/** Tên đã ghi nhận, chờ Quản trị viên xem xét (bỏ tên đã được thêm vào danh mục bằng cách khác) */
+export async function listOffCatalog() {
+  const rows = await prisma.offCatalogName.findMany({
+    where: { resolvedAt: null },
+    include: { document: { select: { id: true, code: true, projectText: true, project: { select: { name: true } } } } },
+    orderBy: { createdAt: "desc" },
+  });
+  const catalog = { project: await catalogNames(prisma, "project"), contractor: await catalogNames(prisma, "contractor") };
+  const out = [];
+  for (const r of rows) {
+    const kind = r.kind as OffCatalogKind;
+    if (catalog[kind].some((x) => same(x.name, r.name))) continue;
+    // Hồ sơ đang mang tên này; tên chỉ gõ trên phiếu trình ký thì hiện hồ sơ ghi nhận lần đầu
+    const docs = await docsWithText(prisma, kind, r.name);
+    if (r.document && !docs.some((d) => d.id === r.document!.id)) docs.unshift({ ...r.document, contractorText: null });
+    out.push({ id: r.id, kind, name: r.name, createdAt: r.createdAt, docs: docs.map((d) => ({ id: d.id, code: d.code, project: d.project?.name ?? d.projectText })) });
+  }
+  return out;
+}
+
+/** Quản trị viên gán tên đã ghi nhận vào mục danh mục: mọi hồ sơ mang tên đó chuyển sang mục này, tên được đánh dấu đã xem xét */
+export async function resolveOffCatalog(input: { id: string; targetId: string }, actorId: string, ip?: string | null) {
+  const row = await prisma.offCatalogName.findUnique({ where: { id: input.id } });
+  if (!row) throw new AppErrorLite(404, "Tên ngoài danh mục không tồn tại");
+  const kind = row.kind as OffCatalogKind;
   const target = kind === "project"
-    ? await prisma.project.findUnique({ where: { id: targetId }, select: { id: true, name: true } })
-    : await prisma.contractor.findUnique({ where: { id: targetId }, select: { id: true, name: true } });
+    ? await prisma.project.findUnique({ where: { id: input.targetId }, select: { id: true, name: true } })
+    : await prisma.contractor.findUnique({ where: { id: input.targetId }, select: { id: true, name: true } });
   if (!target) throw new AppErrorLite(400, `${LABEL[kind]} không có trong danh mục`);
-  const ids = await docsWithText(prisma, kind, name);
+  const ids = (await docsWithText(prisma, kind, row.name)).map((d) => d.id);
   const data = kind === "project" ? { projectId: target.id, projectText: null } : { contractorId: target.id, contractorText: null };
-  const r = await prisma.document.updateMany({ where: { id: { in: ids } }, data });
-  await audit({ userId: actorId, action: "offCatalog.resolve", entity: kind === "project" ? "projects" : "contractors", entityId: target.id, detail: { name, target: target.name, documents: r.count }, ip });
+  const [r] = await prisma.$transaction([
+    prisma.document.updateMany({ where: { id: { in: ids } }, data }),
+    prisma.offCatalogName.update({ where: { id: row.id }, data: { resolvedAt: new Date() } }),
+  ]);
+  await audit({ userId: actorId, action: "offCatalog.resolve", entity: kind === "project" ? "projects" : "contractors", entityId: target.id, detail: { name: row.name, target: target.name, documents: r.count }, ip });
   return { updated: r.count };
 }

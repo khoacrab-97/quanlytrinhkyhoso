@@ -461,6 +461,7 @@ model Document {
   attachments   Attachment[]
   notifications Notification[]
   signingForms  SigningForm[]
+  offCatalogNames OffCatalogName[]
 
   @@index([projectId])
   @@index([typeId])
@@ -616,6 +617,22 @@ model Attachment {
   uploadedBy   User              @relation(fields: [uploadedById], references: [id])
   uploadedAt   DateTime          @default(now())
   deletedAt    DateTime?
+}
+
+/// Tên Công trình / CĐT / NCC / thầu phụ nhập ngoài danh mục (trên hồ sơ hoặc phiếu trình ký): ghi nhận lần đầu và báo Quản trị viên xem xét
+model OffCatalogName {
+  id         String    @id @default(cuid())
+  /// project | contractor
+  kind       String
+  name       String
+  /// Hồ sơ ghi nhận lần đầu
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
+  /// Quản trị viên đã xem xét (thêm vào danh mục / gán vào mục có sẵn)
+  resolvedAt DateTime?
+
+  @@unique([kind, name])
 }
 
 model Notification {
