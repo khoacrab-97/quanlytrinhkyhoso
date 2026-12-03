@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { STATUS } from "@/lib/constants";
 import { audit } from "./audit";
 import { AppErrorLite } from "./errors";
+import { reportOffCatalog } from "./offCatalog";
 import { documentScopeWhere } from "./scope";
 import { uploadDir } from "./storage";
 import { nextDocumentCode, type Actor } from "./workflow";
@@ -19,10 +20,10 @@ export const documentInputSchema = z.object({
   title: z.string().trim().min(3, "Tên hồ sơ tối thiểu 3 ký tự").max(500),
   typeId: z.string().min(1, "Chọn loại hồ sơ"),
   projectId: optId,
-  /** Tên dự án / công trình nhập tay khi không chọn trong danh mục (không thêm vào Danh mục) */
+  /** Tên dự án / công trình nhập tay khi không chọn trong danh mục (tên mới được báo Quản trị viên xem xét thêm vào Danh mục) */
   projectText: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
   contractorId: optId,
-  /** Tên CĐT / NCC / thầu phụ nhập tay khi không chọn trong danh mục (không thêm vào Danh mục) */
+  /** Tên CĐT / NCC / thầu phụ nhập tay khi không chọn trong danh mục (tên mới được báo Quản trị viên xem xét thêm vào Danh mục) */
   contractorText: z.string().trim().max(300).optional().nullable(),
   departmentId: z.string().min(1, "Chọn bộ phận lập"),
   preparerId: z.string().min(1, "Chọn người lập"),
@@ -101,6 +102,7 @@ export async function createDocument(input: DocumentInput, actor: Actor, opts: {
       },
     });
     await audit({ userId: actor.id, action: "document.create", entity: "Document", entityId: doc.id, detail: { code, title: doc.title }, ip: opts.ip }, tx);
+    await reportOffCatalog(tx, doc);
     return doc;
   });
 }
@@ -158,6 +160,7 @@ export async function updateDocument(id: string, input: DocumentInput, actor: Ac
       },
     });
     await audit({ userId: actor.id, action: "document.update", entity: "Document", entityId: id, detail: changes, ip }, tx);
+    await reportOffCatalog(tx, doc, before);
     return doc;
   });
 }

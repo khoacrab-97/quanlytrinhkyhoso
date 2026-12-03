@@ -258,7 +258,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
                       </span>
                     </div>
                     <CatalogPick typed={typed} id={nd.projectId} text={txt.project} options={projectOpts} placeholder="— Chọn —" onPick={(v, t) => { setNew("projectId", v); setTxt((x) => ({ ...x, project: t })); if (!v) set("projectName", t); }} />
-                    {typed && <span className="mt-1 block text-xs text-slate-400">{nd.projectId ? "Có trong danh mục" : "Ngoài danh mục: vẫn lưu được, báo cáo dùng đúng tên đã nhập (không thêm vào Danh mục)"}</span>}
+                    {typed && <span className="mt-1 block text-xs text-slate-400">{nd.projectId ? "Có trong danh mục" : "Ngoài danh mục: vẫn lưu được, báo cáo dùng đúng tên đã nhập. Tên mới được báo Quản trị viên xem xét thêm vào Danh mục"}</span>}
                   </div>
                   <Field label="Phòng ban trình ký" required hint={canPickDept ? undefined : "Theo phòng ban của người lập"}><Select disabled={!canPickDept} value={nd.departmentId} onChange={(e) => setNew("departmentId", e.target.value)} placeholder="— Chọn —" options={lk.departments.map((d) => ({ value: d.id, label: d.name }))} /></Field>
                   <Field label="Chủ đầu tư / NCC / Thầu phụ" hint={project ? "Mặc định là Chủ đầu tư của dự án. Hồ sơ liên quan NCC / thầu phụ: xóa và gõ để chọn, hoặc nhập tên ngoài danh mục" : "Chọn dự án trước"}>

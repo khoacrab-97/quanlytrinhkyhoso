@@ -8,6 +8,7 @@ import { confirmPrint, contentSchema, createForm, deleteForm, formatFormCode, re
 import { performAction } from "../src/server/workflow";
 import { deleteDocument, purgeDeletedDocument, restoreDocument } from "../src/server/documents";
 import { uploadDir } from "../src/server/storage";
+import { listOffCatalog, resolveOffCatalog } from "../src/server/offCatalog";
 import type { CurrentUser } from "../src/server/session";
 
 let me: CurrentUser;
@@ -223,5 +224,40 @@ describe("Phiếu trình ký", () => {
     assert.equal(await prisma.project.count({ where: { name } }), 0, "không thêm công trình vào Danh mục");
     await assert.rejects(() => prisma.document.update({ where: { id: f.documentId }, data: { projectText: " " } }), /Document_project_required/, "CSDL không cho hồ sơ thiếu công trình");
     await prisma.document.delete({ where: { id: f.documentId } });
+  });
+});
+
+describe("Tên ngoài danh mục", () => {
+  test("tên mới báo Quản trị viên một lần; gán vào danh mục thì hồ sơ chuyển sang mục danh mục", async () => {
+    const tag = Date.now().toString(36);
+    const projectName = `CT nhập tay ${tag}`;
+    const partnerName = `NCC nhập tay ${tag}`;
+    const admins = await prisma.user.count({ where: { role: "ADMIN", active: true, deletedAt: null } });
+    const notes = (name: string) => prisma.notification.count({ where: { type: "OFF_CATALOG", message: { contains: `"${name}"` } } });
+    const mk = (p: string, c: string) => createForm({ documentId: null, newDocument: { ...newDoc!, projectId: null, contractorId: null }, content: { ...content, projectName: p, partnerName: c }, reason: null }, me);
+    const ids: string[] = [];
+    let projectId = "";
+    try {
+      ids.push((await mk(projectName, partnerName)).documentId);
+      assert.equal(await notes(projectName), admins, "công trình mới: báo mọi Quản trị viên");
+      assert.equal(await notes(partnerName), admins, "NCC mới: báo mọi Quản trị viên");
+      // Hồ sơ khác dùng lại tên đã ghi nhận (khác hoa thường): không báo lại
+      ids.push((await mk(projectName.toUpperCase(), "Ban QLDA")).documentId);
+      assert.equal(await notes(projectName.toUpperCase()), 0);
+      const list = await listOffCatalog();
+      assert.equal(list.find((r) => r.kind === "project" && r.name.toLowerCase() === projectName.toLowerCase())?.docs.length, 2, "gộp theo tên");
+      // Quản trị viên thêm vào danh mục rồi gán: cả 2 hồ sơ chuyển sang công trình trong danh mục
+      projectId = (await prisma.project.create({ data: { code: `TEST-OC-${tag}`, name: projectName } })).id;
+      assert.equal((await resolveOffCatalog({ kind: "project", name: projectName, targetId: projectId }, me.id)).updated, 2);
+      const docs = await prisma.document.findMany({ where: { id: { in: ids } } });
+      assert.ok(docs.every((d) => d.projectId === projectId && d.projectText === null));
+      assert.ok(!(await listOffCatalog()).some((r) => r.kind === "project" && r.name.toLowerCase() === projectName.toLowerCase()));
+      // Tên đã có trong danh mục: không báo
+      ids.push((await mk(projectName, "Ban QLDA")).documentId);
+      assert.equal(await notes(projectName), admins);
+    } finally {
+      await prisma.document.deleteMany({ where: { id: { in: ids } } });
+      if (projectId) await prisma.project.delete({ where: { id: projectId } });
+    }
   });
 });

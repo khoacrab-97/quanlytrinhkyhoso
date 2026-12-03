@@ -112,7 +112,8 @@ export const DEFS: Record<string, Def> = {
   },
 };
 
-function CatalogEditor({ entity, row, initial, onClose, onSaved }: { entity: string; row: Any | null; initial?: Record<string, unknown>; onClose: () => void; onSaved: () => void }) {
+/** onSaved nhận mục vừa lưu (vd gán tên nhập tay ngoài danh mục vào mục vừa thêm) */
+export function CatalogEditor({ entity, row, initial, onClose, onSaved }: { entity: string; row: Any | null; initial?: Record<string, unknown>; onClose: () => void; onSaved: (saved: Any) => void }) {
   const def = DEFS[entity];
   const toast = useToast();
   const { data: lk } = useLookups();
@@ -139,9 +140,9 @@ function CatalogEditor({ entity, row, initial, onClose, onSaved }: { entity: str
         else if (val === "") val = null;
         body[f.key] = val;
       }
-      await api(row ? `/api/catalogs/${entity}/${row.id}` : `/api/catalogs/${entity}`, { method: row ? "PATCH" : "POST", json: body });
+      const saved = await api(row ? `/api/catalogs/${entity}/${row.id}` : `/api/catalogs/${entity}`, { method: row ? "PATCH" : "POST", json: body });
       toast("success", row ? "Đã cập nhật" : "Đã thêm mới");
-      onSaved();
+      onSaved(saved);
       onClose();
     } catch (e) {
       setErr((e as Error).message);
