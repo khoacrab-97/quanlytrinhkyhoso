@@ -10,9 +10,13 @@
 //  người có thẩm quyền vẫn xác nhận được như cũ:
 //  - "1": người lập bấm xác nhận thay ở 2 giai đoạn Phụ trách liên quan và Quản lý phòng ban
 //  - "2": người lập bấm xác nhận thay ở tất cả các giai đoạn, gồm Ban kiểm soát (kiểm duyệt / trả về kèm nội dung) và TGĐ đã ký
+//  Đổi trạng thái (không bắt buộc lý do):
+//  - Người tạo hồ sơ (người lập / người tạo hộ): chỉ lùi bước trước khi tới Ban kiểm soát (QLPB ký duyệt -> Trình PTLQ)
+//  - Ban kiểm soát: đổi trong phạm vi "BKS đã kiểm duyệt" (Chờ TGĐ ký) và "TGĐ đã ký"
 // =============================================================
 import type { Prisma } from "@prisma/client";
 import { STATUS } from "@/lib/constants";
+import { can, type RoleName } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 export const BKS_DEPARTMENT_CODE = "BKS";
@@ -90,6 +94,39 @@ export function approverUserWhere(d: ApprovalDoc): Prisma.UserWhereInput | null 
 /** Chỉ Ban kiểm soát được trả hồ sơ, khi hồ sơ đang ở giai đoạn Ban kiểm soát (phòng ban chế độ "2": người lập ghi nhận thay) */
 export function canReturn(a: Approver, d: ApprovalDoc) {
   return d.statusCode === STATUS.STAGE_BKS && (a.role === "ADMIN" || a.isBks || byPreparerMode(a, d, STATUS.STAGE_BKS));
+}
+
+/** Trạng thái người này được đổi hồ sơ sang (Đổi trạng thái, không bắt buộc lý do) */
+export function stageChangeTargets(a: Approver, d: ApprovalDoc & { createdById?: string | null }): string[] {
+  // Người tạo: chỉ lùi bước trước Ban kiểm soát; tiến thì bấm xác nhận như bình thường
+  if ((a.id === d.preparerId || a.id === d.createdById) && d.statusCode === STATUS.STAGE_MANAGER) return [STATUS.STAGE_CHECK];
+  // Ban kiểm soát (hoặc người lập ở phòng ban chế độ "2" - xác nhận thay Ban kiểm soát)
+  if (a.isBks || (a.id === d.preparerId && d.preparerConfirmMode === "2")) {
+    if (d.statusCode === STATUS.STAGE_BKS) return [STATUS.STAGE_CEO, STATUS.CEO_SIGNED];
+    if (d.statusCode === STATUS.STAGE_CEO) return [STATUS.CEO_SIGNED];
+    if (d.statusCode === STATUS.CEO_SIGNED) return [STATUS.STAGE_CEO];
+  }
+  return [];
+}
+
+/** Thẩm quyền của người dùng trên hồ sơ: đang chờ ai, được xác nhận / trả về / đổi trạng thái sang đâu */
+export async function approvalFor(
+  user: { id: string; role: RoleName },
+  doc: { departmentId: string; preparerId: string; createdById: string | null; status: { code: string }; department: { preparerConfirmMode: string } },
+) {
+  const process = can(user.role, "document.process");
+  const [approver, prep] = await Promise.all([
+    loadApprover(prisma, user.id),
+    prisma.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true } }),
+  ]);
+  const ad: ApprovalDoc = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerId: doc.preparerId, preparerConfirmMode: doc.department.preparerConfirmMode };
+  return {
+    waitingFor: WAITING_FOR[doc.status.code] ?? null,
+    canConfirm: process && canConfirm(approver, ad),
+    canReturn: process && canReturn(approver, ad),
+    // Quản trị viên / Quản lý dùng Đổi trạng thái ngoài luồng (mọi trạng thái, bắt buộc lý do)
+    stageTargets: process && !can(user.role, "document.forceStatus") ? stageChangeTargets(approver, { ...ad, createdById: doc.createdById }) : [],
+  };
 }
 
 /** Điều kiện Prisma: hồ sơ đang chờ người này xác nhận */

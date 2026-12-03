@@ -14,8 +14,8 @@ import { AppErrorLite } from "./errors";
 import { createDocument } from "./documents";
 import { canModifyDocument, documentScopeWhere } from "./scope";
 import { formatFormCode, performAction } from "./workflow";
-import { NO_WITHDRAW_STAGES, noWithdrawMessage } from "@/lib/constants";
-import { BKS_DEPARTMENT_CODE } from "./approval";
+import { NO_WITHDRAW_STAGES, noWithdrawMessage, STAGES, stageIndex } from "@/lib/constants";
+import { approvalFor, BKS_DEPARTMENT_CODE } from "./approval";
 import type { CurrentUser } from "./session";
 
 const txt = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || "");
@@ -146,7 +146,7 @@ export async function createForm(input: z.infer<typeof createSchema>, user: Curr
 async function loadForm(user: CurrentUser, id: string) {
   const form = await prisma.signingForm.findFirst({
     where: { id, document: documentScopeWhere(user) },
-    include: { document: { include: { status: true, recipient: true } } },
+    include: { document: { include: { status: true, recipient: true, department: { select: { preparerConfirmMode: true } } } } },
   });
   if (!form) throw new AppErrorLite(404, "Phiếu trình ký không tồn tại hoặc bạn không có quyền truy cập");
   return form;
@@ -189,13 +189,30 @@ export async function getForm(user: CurrentUser, id: string) {
       include: {
         createdBy: { select: { id: true, fullName: true } },
         prints: { orderBy: { printedAt: "asc" }, include: { printedBy: { select: { fullName: true } } } },
-        document: { select: { id: true, code: true, title: true, submissionCount: true, returnCount: true, status: { select: { name: true, color: true, category: true } } } },
+        document: { select: { id: true, code: true, title: true, submissionCount: true, returnCount: true, status: { select: { code: true, name: true, color: true, category: true } } } },
       },
     }),
     formState(user, form),
     prisma.signingForm.findMany({ where: { documentId: form.documentId }, orderBy: { resubmitNo: "asc" }, select: { id: true, code: true, resubmitNo: true, status: true, printedAt: true, printCount: true } }),
   ]);
-  return { form: full, state, versions };
+  return { form: full, state, versions, approval: await approvalFor(user, form.document), stages: await stageStamps(form.document.id, form.document.lastSubmittedAt, form.document.status.code) };
+}
+
+/** Mốc từng giai đoạn của lần nộp hiện tại (thời điểm + người xác nhận), như Theo dõi trình ký; bỏ mốc của giai đoạn sau giai đoạn hiện tại (đã lùi bước) */
+async function stageStamps(documentId: string, lastSubmittedAt: Date | null, statusCode: string) {
+  const stages: Record<string, { at: Date; by: string } | null> = Object.fromEntries(STAGES.map((s) => [s.code, null]));
+  if (!lastSubmittedAt) return stages;
+  const acts = await prisma.documentActivity.findMany({
+    where: { documentId, type: { in: ["SUBMIT", "RESUBMIT", "FORWARD", "APPROVE"] }, startedAt: { gte: lastSubmittedAt } },
+    select: { startedAt: true, actor: { select: { fullName: true } }, status: { select: { code: true } } },
+    orderBy: { startedAt: "asc" },
+  });
+  const cur = stageIndex(statusCode);
+  for (const a of acts) {
+    const i = stageIndex(a.status?.code);
+    if (i >= 0 && (cur < 0 || i <= cur)) stages[a.status!.code] = { at: a.startedAt, by: a.actor.fullName };
+  }
+  return stages;
 }
 
 export async function updateForm(user: CurrentUser, id: string, body: { content: FormContent; reason?: string | null }, ip?: string | null) {

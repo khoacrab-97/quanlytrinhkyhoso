@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
-import { ArrowLeft, Lock, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Lock, Pencil, Printer, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { api, useApi } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
+import { STAGE_CONFIRM_LABEL, STAGES, stageIndex } from "@/lib/constants";
+import { ActionDialog, type ActionDoc } from "@/components/ActionDialog";
 import { SigningSheet, type SheetContent } from "@/components/SigningSheet";
 import { useMe } from "@/components/AppShell";
 import { Badge, Button, Card, cx, ErrorBox, Field, Modal, Spinner, StatusBadge, useConfirm, useToast } from "@/components/ui";
@@ -14,11 +16,16 @@ type Data = {
     id: string; code: string; status: "DRAFT" | "PRINTED"; resubmitNo: number; resubmitReason: string | null; content: SheetContent;
     printedAt: string | null; printCount: number; createdAt: string; createdBy: { fullName: string };
     prints: { id: string; printedAt: string; isReprint: boolean; printedBy: { fullName: string } }[];
-    document: { id: string; code: string; title: string; submissionCount: number; returnCount: number; status: { name: string; color: string } };
+    document: { id: string; code: string; title: string; submissionCount: number; returnCount: number; status: { code: string; name: string; color: string } };
   };
   state: { canEdit: boolean; canEditOther: boolean; canPrint: boolean; canReprint: boolean; canResubmit: boolean; nextResubmitNo: number; bksReturned: boolean; atBks: boolean };
   versions: { id: string; code: string; resubmitNo: number; status: string; printedAt: string | null; printCount: number }[];
+  approval: { waitingFor: string | null; canConfirm: boolean; canReturn: boolean; stageTargets: string[] };
+  stages: Record<string, { at: string; by: string } | null>;
 };
+
+/** "Phụ trách liên quan - Đã kiểm tra" -> người xác nhận + việc đã làm */
+const stageHead = (done: string) => { const i = done.indexOf(" - "); return i < 0 ? { who: done, verb: "" } : { who: done.slice(0, i), verb: done.slice(i + 3) }; };
 
 export default function FormDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -33,10 +40,14 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
   // Sửa ô Nội dung khác của phiếu đã in (null = đóng hộp)
   const [other, setOther] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Xác nhận giai đoạn / trả về / đổi trạng thái ngay trên trang phiếu
+  const [act, setAct] = useState<{ action: string; doc: ActionDoc } | null>(null);
 
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Spinner />;
-  const { form, state, versions } = data;
+  const { form, state, versions, approval, stages } = data;
+  const cur = stageIndex(form.document.status.code);
+  const openAct = (action: string) => setAct({ action, doc: { id: form.document.id, code: form.document.code, title: form.document.title, status: form.document.status } });
   const reprintOk = state.canReprint;
   const locked = form.status === "PRINTED" && !reprintOk;
 
@@ -158,6 +169,35 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
             </p>
           )}
         </div>
+
+        {/* Bước đang trình của hồ sơ (như Theo dõi trình ký) và xác nhận ngay tại đây */}
+        {cur >= 0 && (
+          <Card className="mb-4" title="Giai đoạn trình ký" subtitle={`Trình lần ${form.document.submissionCount} · thời điểm = lúc bấm xác nhận`}>
+            <ol className="grid gap-2 md:grid-cols-5">
+              {STAGES.map((s, i) => {
+                const stamp = stages[s.code];
+                const head = stageHead(s.done);
+                const waiting = i === cur + 1;
+                return (
+                  <li key={s.code} className={cx("rounded-lg border px-3 py-2", stamp ? "border-emerald-200 bg-emerald-50" : waiting ? "border-amber-300 bg-amber-50" : "border-slate-200")}>
+                    <span className="block text-sm font-medium text-slate-800">{head.who}</span>
+                    {stamp
+                      ? <span className="mt-0.5 block text-xs text-slate-600"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5 text-emerald-500" /><b className="font-medium text-emerald-700">{head.verb || "Xong"}</b> · {fmtDateTime(stamp.at)} · {stamp.by}</span>
+                      : <span className={cx("mt-0.5 block text-xs", waiting ? "font-semibold text-amber-700" : "text-slate-400")}>{waiting ? "Đang chờ xác nhận" : "—"}</span>}
+                  </li>
+                );
+              })}
+            </ol>
+            {(approval.waitingFor || approval.stageTargets.length > 0) && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                {approval.waitingFor && <span>Đang chờ <b>{approval.waitingFor}</b> xác nhận.</span>}
+                {approval.canConfirm && <Button onClick={() => openAct("advance")}>{STAGE_CONFIRM_LABEL[form.document.status.code]}</Button>}
+                {approval.canReturn && <Button variant="danger" icon={<Undo2 className="h-4 w-4" />} onClick={() => openAct("return")}>Trả về</Button>}
+                {approval.stageTargets.length > 0 && <Button variant="secondary" onClick={() => openAct("change_stage")}>Đổi trạng thái</Button>}
+              </div>
+            )}
+          </Card>
+        )}
       </div>
 
       <div className="print-root card scroll-thin mb-4 overflow-x-auto bg-slate-100 p-4">
@@ -235,6 +275,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
           <textarea className="input" rows={4} value={other ?? ""} onChange={(e) => setOther(e.target.value)} autoFocus />
         </Field>
       </Modal>
+      {act && <ActionDialog action={act.action} doc={act.doc} targets={approval.stageTargets} onClose={() => setAct(null)} onDone={() => mutate()} />}
       {dialog}
     </>
   );

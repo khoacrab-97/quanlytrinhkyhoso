@@ -176,7 +176,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
   const me = useMe();
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
-  const { data, error, mutate } = useApi<{ doc: Any; perms: Record<string, boolean>; actions: string[]; approval: { waitingFor: string | null; canConfirm: boolean; canReturn: boolean } }>(`/api/documents/${id}`);
+  const { data, error, mutate } = useApi<{ doc: Any; perms: Record<string, boolean>; actions: string[]; approval: { waitingFor: string | null; canConfirm: boolean; canReturn: boolean; stageTargets: string[] } }>(`/api/documents/${id}`);
   const { data: lkUsers } = useApi<Any>("/api/lookups");
   const [tab, setTab] = useState("timeline");
   const [action, setAction] = useState<string | null>(null);
@@ -188,8 +188,11 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
   // Mốc từng giai đoạn của lần nộp hiện tại (ghi nhận lúc người lập bấm xác nhận)
   const stamps: Record<string, Any> = {};
   if (doc.lastSubmittedAt) {
+    // Bỏ mốc của giai đoạn sau giai đoạn hiện tại (hồ sơ đã lùi bước)
+    const cur = stageIndex(doc.status.code);
     for (const a of doc.activities) {
-      if (a.status && stageIndex(a.status.code) >= 0 && new Date(a.startedAt) >= new Date(doc.lastSubmittedAt)) stamps[a.status.code] = a;
+      const i = a.status ? stageIndex(a.status.code) : -1;
+      if (i >= 0 && (cur < 0 || i <= cur) && new Date(a.startedAt) >= new Date(doc.lastSubmittedAt)) stamps[a.status.code] = a;
     }
   }
   // Thẻ giai đoạn: đã xong (xanh) / đang chờ (vàng) / BKS trả về (đỏ)
@@ -275,11 +278,12 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
             {perms.delete && <Button variant="secondary" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={del}>Xóa</Button>}
           </div>
         </div>
-        {approval.waitingFor && (
+        {(approval.waitingFor || approval.stageTargets.length > 0) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            <span>Đang chờ <b>{approval.waitingFor}</b> xác nhận.</span>
+            {approval.waitingFor && <span>Đang chờ <b>{approval.waitingFor}</b> xác nhận.</span>}
             {approval.canConfirm && <Button onClick={() => setAction("advance")}>{STAGE_CONFIRM_LABEL[doc.status.code]}</Button>}
             {approval.canReturn && <Button variant="danger" onClick={() => setAction("return")}>Trả về</Button>}
+            {approval.stageTargets.length > 0 && <Button variant="secondary" onClick={() => setAction("change_stage")}>Đổi trạng thái</Button>}
           </div>
         )}
         {doc.status.code === STATUS.BKS_RETURNED && perms.process && (
@@ -527,7 +531,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
         </Card>
       </div>
 
-      <ActionDialog action={action} doc={doc} onClose={() => setAction(null)} onDone={() => mutate()} />
+      <ActionDialog action={action} doc={doc} targets={approval.stageTargets} onClose={() => setAction(null)} onDone={() => mutate()} />
       {editRet && <ReturnEditor ret={editRet} users={lkUsers?.users ?? []} onClose={() => setEditRet(null)} onDone={() => mutate()} />}
       {dialog}
     </div>

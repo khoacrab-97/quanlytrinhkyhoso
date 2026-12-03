@@ -318,3 +318,68 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     await prisma.document.delete({ where: { id: doc.id } });
   });
 });
+describe("Đổi trạng thái theo giai đoạn (không bắt buộc lý do)", () => {
+  /** Hồ sơ mới của người lập, đã in nộp */
+  const mkDoc = async (preparer: string, title: string) => {
+    const type = await prisma.documentType.findFirstOrThrow();
+    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const doc = await createDocument(
+      { docNumber: null, title, typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u[preparer].id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
+      u[preparer],
+      { isSample: true },
+    );
+    await performAction(doc.id, { action: "submit" }, u[preparer]);
+    return doc.id;
+  };
+  const code = async (id: string) => (await prisma.document.findUniqueOrThrow({ where: { id }, include: { status: true } })).status.code;
+  const change = (id: string, who: string, stage: string) => performAction(id, { action: "change_stage", stage: stage as never }, u[who]);
+
+  test("Người tạo chỉ lùi bước trước Ban kiểm soát; người khác không đổi được", async () => {
+    await setMode("0");
+    const id = await mkDoc("lap", "Hồ sơ đổi trạng thái - người tạo");
+    await performAction(id, { action: "advance", stage: "STAGE_MANAGER" as never }, u.ptlq1);
+    await assert.rejects(() => change(id, "ptlq1", "STAGE_CHECK"), /Không được đổi/, "không phải người tạo");
+    await assert.rejects(() => change(id, "lap", "STAGE_CEO"), /Không được đổi/, "người tạo không tiến bằng Đổi trạng thái");
+    await change(id, "lap", "STAGE_CHECK");
+    assert.equal(await code(id), "STAGE_CHECK");
+    const act = await prisma.documentActivity.findFirstOrThrow({ where: { documentId: id, type: "STATUS_CHANGE" }, orderBy: { startedAt: "desc" } });
+    assert.match(act.content ?? "", /^Đổi trạng thái: /);
+    assert.doesNotMatch(act.content ?? "", /Lý do/, "không ghi lý do");
+    await assert.rejects(() => change(id, "lap", "STAGE_CHECK"), /Không được đổi/, "đang ở bước đầu: không lùi nữa");
+    // Tới Ban kiểm soát: người tạo không đổi được nữa
+    await performAction(id, { action: "advance", stage: "STAGE_MANAGER" as never }, u.ptlq1);
+    await performAction(id, { action: "advance", stage: "STAGE_BKS" as never }, u.qlpb);
+    await assert.rejects(() => change(id, "lap", "STAGE_CEO"), /Không được đổi/);
+  });
+
+  test("Hồ sơ đã bỏ qua bước Phụ trách liên quan: không lùi về bước đó", async () => {
+    const id = await mkDoc("ptlq1", "Hồ sơ PTLQ tự lập - đổi trạng thái");
+    assert.equal(await code(id), "STAGE_MANAGER");
+    await assert.rejects(() => change(id, "ptlq1", "STAGE_CHECK"), /không qua bước Phụ trách liên quan/);
+  });
+
+  test("Ban kiểm soát đổi trong phạm vi BKS đã kiểm duyệt / TGĐ đã ký", async () => {
+    const id = await mkDoc("lap", "Hồ sơ đổi trạng thái - BKS");
+    await assert.rejects(() => change(id, "bks", "STAGE_CEO"), /Không được đổi/, "chưa tới Ban kiểm soát");
+    await performAction(id, { action: "advance", stage: "STAGE_MANAGER" as never }, u.ptlq1);
+    await performAction(id, { action: "advance", stage: "STAGE_BKS" as never }, u.qlpb);
+    await assert.rejects(() => change(id, "bks", "STAGE_CHECK"), /Không được đổi/);
+    // Ban kiểm soát -> TGĐ đã ký: ghi đủ mốc BKS đã kiểm duyệt và TGĐ đã ký, lần trình được duyệt
+    await change(id, "bks", "CEO_SIGNED");
+    assert.equal(await code(id), "CEO_SIGNED");
+    const marks = await prisma.documentActivity.findMany({ where: { documentId: id, type: { in: ["FORWARD", "APPROVE"] }, status: { code: { in: ["STAGE_CEO", "CEO_SIGNED"] } } } });
+    assert.equal(marks.length, 2);
+    let d = await prisma.document.findUniqueOrThrow({ where: { id }, include: { submissions: true } });
+    assert.ok(d.approvedAt);
+    assert.equal(d.submissions.at(-1)!.result, "APPROVED");
+    // TGĐ đã ký -> BKS đã kiểm duyệt (chờ TGĐ ký): bỏ mốc ký
+    await change(id, "bks", "STAGE_CEO");
+    assert.equal(await code(id), "STAGE_CEO");
+    d = await prisma.document.findUniqueOrThrow({ where: { id }, include: { submissions: true } });
+    assert.equal(d.approvedAt, null);
+    assert.equal(d.submissions.at(-1)!.result, "PENDING");
+    await assert.rejects(() => change(id, "lap", "CEO_SIGNED"), /Không được đổi/, "người tạo không đổi ở giai đoạn BKS");
+    await change(id, "bks", "CEO_SIGNED");
+    assert.equal(await code(id), "CEO_SIGNED");
+  });
+});

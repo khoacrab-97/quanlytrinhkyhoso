@@ -11,6 +11,7 @@ export const ACTION_META: Record<string, { label: string; variant: "primary" | "
   return: { label: "Trả về", variant: "danger", desc: "Ban kiểm soát trả hồ sơ: chọn nhóm lỗi và nhập nội dung lỗi. Người lập sẽ sửa, Trình ký lại và in ký lại; hồ sơ quay về giai đoạn đầu." },
   cancel: { label: "Hủy hồ sơ", variant: "danger", desc: "Hủy hồ sơ. Lịch sử vẫn được giữ nguyên." },
   change_status: { label: "Đổi trạng thái", variant: "secondary", desc: "Đổi trạng thái ngoài luồng chuẩn (chỉ Quản lý/Quản trị). Bắt buộc ghi lý do." },
+  change_stage: { label: "Đổi trạng thái", variant: "secondary", desc: "Người tạo hồ sơ lùi bước khi hồ sơ chưa tới Ban kiểm soát (tiến thì bấm xác nhận như bình thường). Ban kiểm soát đổi trong phạm vi BKS đã kiểm duyệt và TGĐ đã ký. Không bắt buộc ghi lý do." },
   note: { label: "Thêm ghi chú", variant: "secondary", desc: "Ghi chú vào lịch sử của hồ sơ." },
   step_back: { label: "Hoàn lùi bước", variant: "warning", desc: "Quản trị viên đưa hồ sơ về giai đoạn trình ký trước đó (vd xác nhận nhầm). Hồ sơ BKS trả về thì quay lại Ban kiểm soát và bỏ lần trả đó. Bắt buộc ghi lý do, lưu vào lịch sử hồ sơ." },
 };
@@ -18,9 +19,17 @@ export const ACTION_META: Record<string, { label: string; variant: "primary" | "
 /** Giai đoạn hồ sơ sẽ quay về khi hoàn lùi */
 const STEP_BACK_TO: Record<string, string> = { STAGE_MANAGER: "STAGE_CHECK", STAGE_BKS: "STAGE_MANAGER", STAGE_CEO: "STAGE_BKS", CEO_SIGNED: "STAGE_CEO", BKS_RETURNED: "STAGE_BKS" };
 
+/** Trạng thái đích của Đổi trạng thái theo giai đoạn */
+const STAGE_CHANGE_LABEL: Record<string, string> = {
+  STAGE_CHECK: "Lùi về Trình Phụ trách liên quan",
+  STAGE_CEO: "Ban kiểm soát đã kiểm duyệt (chờ TGĐ ký)",
+  CEO_SIGNED: "TGĐ đã ký",
+};
+
 export type ActionDoc = { id: string; code?: string; title?: string; status: { code: string; name?: string } };
 
-export function ActionDialog({ action, doc, onClose, onDone }: { action: string | null; doc: ActionDoc; onClose: () => void; onDone: () => void }) {
+/** targets: trạng thái được đổi sang (Đổi trạng thái theo giai đoạn) */
+export function ActionDialog({ action, doc, targets = [], onClose, onDone }: { action: string | null; doc: ActionDoc; targets?: string[]; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const { data: lk } = useLookups();
   const [f, setF] = useState<Record<string, string>>({});
@@ -52,6 +61,10 @@ export function ActionDialog({ action, doc, onClose, onDone }: { action: string 
         body = { action, requirement: f.note.trim(), errors: [{ categoryId: f.categoryId, customReason: f.note.trim() }] };
       }
       if (action === "change_status") body = { ...body, statusId: f.statusId };
+      if (action === "change_stage") {
+        if (!f.stage) throw new Error("Chọn trạng thái mới");
+        body = { ...body, stage: f.stage };
+      }
       const r = await api<{ summary: string }>(`/api/documents/${doc.id}/actions`, { method: "POST", json: body });
       toast("success", r.summary || "Đã cập nhật");
       onDone();
@@ -86,12 +99,16 @@ export function ActionDialog({ action, doc, onClose, onDone }: { action: string 
           </p>
         )}
 
+        {action === "change_stage" && (
+          <Field label="Trạng thái mới" required className="md:col-span-2"><Select value={f.stage ?? ""} onChange={(e) => set("stage", e.target.value)} placeholder="— Chọn —" options={targets.map((c) => ({ value: c, label: STAGE_CHANGE_LABEL[c] ?? c }))} /></Field>
+        )}
+
         {action === "change_status" && (
           <Field label="Trạng thái mới" required><Select value={f.statusId ?? ""} onChange={(e) => set("statusId", e.target.value)} placeholder="— Chọn —" options={lk.statuses.map((s) => ({ value: s.id, label: s.name }))} /></Field>
         )}
 
         <Field
-          label={action === "return" ? "Nội dung lỗi / yêu cầu sửa" : action === "cancel" || action === "change_status" || action === "step_back" ? "Lý do" : action === "note" ? "Nội dung ghi chú" : "Ghi chú"}
+          label={action === "return" ? "Nội dung lỗi / yêu cầu sửa" : action === "cancel" || action === "change_status" || action === "change_stage" || action === "step_back" ? "Lý do" : action === "note" ? "Nội dung ghi chú" : "Ghi chú"}
           required={["return", "cancel", "change_status", "note", "step_back"].includes(action)}
           className="md:col-span-2"
         >

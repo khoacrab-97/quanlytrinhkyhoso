@@ -65,9 +65,12 @@ export const GET = handler(async ({ req, user }) => {
   const out = rows.map((r) => {
     const stages: Record<string, { at: Date; by: string } | null> = Object.fromEntries(STAGES.map((s) => [s.code, null]));
     if (r.lastSubmittedAt) {
+      // Bỏ mốc của giai đoạn sau giai đoạn hiện tại (hồ sơ đã lùi bước)
+      const cur = stageIndex(r.status.code);
       for (const a of acts) {
         if (a.documentId !== r.id || a.startedAt < r.lastSubmittedAt) continue;
-        if (stageIndex(a.status?.code) >= 0) stages[a.status!.code] = { at: a.startedAt, by: a.actor.fullName };
+        const i = stageIndex(a.status?.code);
+        if (i >= 0 && (cur < 0 || i <= cur)) stages[a.status!.code] = { at: a.startedAt, by: a.actor.fullName };
       }
     }
     const { preparerId, submitterId, currentHolderId, createdById, departmentId, projectId, signingForms, ...rest } = r;

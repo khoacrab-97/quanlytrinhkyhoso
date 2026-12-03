@@ -10,7 +10,7 @@ import type { ActivityType, DocumentStatus, Prisma, StatusCategory } from "@pris
 import { prisma } from "@/lib/prisma";
 import { NO_WITHDRAW_STAGES, noWithdrawMessage, STAGES, STATUS, stageIndex } from "@/lib/constants";
 import { audit, notify } from "./audit";
-import { approverUserWhere, canConfirm, canReturn, loadApprover, WAITING_FOR } from "./approval";
+import { approverUserWhere, canConfirm, canReturn, loadApprover, stageChangeTargets, WAITING_FOR } from "./approval";
 import { AppErrorLite } from "./errors";
 
 export type Actor = { id: string; role: string; departmentId: string | null; fullName?: string };
@@ -58,6 +58,13 @@ export const actionSchema = z.discriminatedUnion("action", [
     note: z.string().min(1, "Nhập lý do đổi trạng thái").max(2000),
   }),
   z.object({ action: z.literal("note"), at: optDate, note: z.string().min(1).max(4000) }),
+  /** Đổi trạng thái theo giai đoạn (người tạo lùi bước trước Ban kiểm soát; Ban kiểm soát trong phạm vi BKS đã kiểm duyệt / TGĐ đã ký), không bắt buộc lý do */
+  z.object({
+    action: z.literal("change_stage"),
+    stage: z.enum([STATUS.STAGE_CHECK, STATUS.STAGE_CEO, STATUS.CEO_SIGNED], { error: "Chọn trạng thái mới" }),
+    at: optDate,
+    note: z.string().max(2000).optional().nullable(),
+  }),
   /** Quản trị viên hoàn lùi hồ sơ về giai đoạn trình ký trước đó */
   z.object({ action: z.literal("step_back"), at: optDate, note: z.string().min(1, "Nhập lý do hoàn lùi").max(2000) }),
 ]);
@@ -183,7 +190,7 @@ function resolveAt(at: Date | null | undefined, notBefore: Date) {
  * Thực hiện một hành động nghiệp vụ trên hồ sơ.
  * Kiểm tra quyền theo phạm vi phải được thực hiện trước khi gọi hàm này.
  */
-export async function performAction(documentId: string, input: ActionInput, actor: Actor, ip?: string | null) {
+export async function performAction(documentId: string, request: ActionInput, actor: Actor, ip?: string | null) {
   return prisma.$transaction(
     async (tx) => {
       const doc = await tx.document.findFirst({
@@ -191,6 +198,26 @@ export async function performAction(documentId: string, input: ActionInput, acto
         include: { status: true, department: { select: { preparerConfirmMode: true } } },
       });
       if (!doc) throw new AppErrorLite(404, "Hồ sơ không tồn tại");
+
+      // Đổi trạng thái theo giai đoạn: kiểm tra phạm vi được đổi, rồi thực hiện như xác nhận (tiến) hoặc hoàn lùi (lùi một bước)
+      let input = request;
+      const changeStage = request.action === "change_stage";
+      if (request.action === "change_stage") {
+        const approver = await loadApprover(tx, actor.id);
+        const prep = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true, isRelatedPerson: true } });
+        const ad = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerId: doc.preparerId, preparerConfirmMode: doc.department.preparerConfirmMode, createdById: doc.createdById };
+        if (!stageChangeTargets(approver, ad).includes(request.stage)) {
+          throw new AppErrorLite(403, `Không được đổi hồ sơ từ "${doc.status.name}" sang trạng thái này`);
+        }
+        // Hồ sơ đã bỏ qua bước Phụ trách liên quan khi in nộp thì không lùi về bước đó (không ai xác nhận được)
+        if (request.stage === STATUS.STAGE_CHECK) {
+          const ptlq = await tx.user.count({ where: approverUserWhere({ statusCode: STATUS.STAGE_CHECK, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null })! });
+          if (prep?.isRelatedPerson || ptlq === 0) throw new AppErrorLite(409, "Hồ sơ không qua bước Phụ trách liên quan nên không lùi về bước này được");
+        }
+        input = stageIndex(request.stage) > stageIndex(doc.status.code)
+          ? { action: "advance", stage: request.stage as "STAGE_CEO" | "CEO_SIGNED", at: request.at, note: request.note }
+          : { action: "step_back", at: request.at, note: request.note ?? "" };
+      }
 
       const replacing = input.action === "submit" && !!input.withdrawPending && ["SUBMITTED", "REVIEWING"].includes(doc.status.category);
       // Đang ở Ban kiểm soát / chờ TGĐ ký: không được rút về để trình lại
@@ -202,14 +229,14 @@ export async function performAction(documentId: string, input: ActionInput, acto
           ? "Chỉ ghi nhận trả về khi hồ sơ đang ở giai đoạn Ban kiểm soát"
           : `Không thể thực hiện thao tác này khi hồ sơ đang ở trạng thái "${doc.status.name}"`);
       }
-      if (input.action === "step_back" && actor.role !== "ADMIN") throw new AppErrorLite(403, "Chỉ Quản trị viên được hoàn lùi bước trình ký");
+      if (input.action === "step_back" && !changeStage && actor.role !== "ADMIN") throw new AppErrorLite(403, "Chỉ Quản trị viên được hoàn lùi bước trình ký");
       if (input.action === "change_status" && !["ADMIN", "MANAGER"].includes(actor.role)) {
         throw new AppErrorLite(403, "Chỉ Quản trị viên / Quản lý được đổi trạng thái ngoài luồng chuẩn");
       }
 
       // Thẩm quyền: Phụ trách liên quan / Quản lý phòng ban / Ban kiểm soát xác nhận giai đoạn của mình
       let byPreparer = false; // người lập xác nhận / trả về thay (chế độ người lập tự xác nhận)
-      if (input.action === "advance" || input.action === "return") {
+      if ((input.action === "advance" || input.action === "return") && !changeStage) {
         const approver = await loadApprover(tx, actor.id);
         const prep = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true } });
         const ad = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerId: doc.preparerId, preparerConfirmMode: doc.department.preparerConfirmMode };
@@ -298,7 +325,7 @@ export async function performAction(documentId: string, input: ActionInput, acto
             await addActivity(tx, {
               documentId: doc.id, type: i === STAGES.length - 1 ? "APPROVE" : "FORWARD", actorId: actor.id, departmentId: doc.departmentId,
               handlerName: STAGES[i].done, statusId: st.id, at,
-              content: [STAGES[i].done, byPreparer ? "Người lập xác nhận thay" : null, i === target ? input.note : null].filter(Boolean).join(". "),
+              content: [STAGES[i].done, byPreparer ? "Người lập xác nhận thay" : null, changeStage ? "Đổi trạng thái" : null, i === target ? input.note : null].filter(Boolean).join(". "),
               meta: { stage: STAGES[i].code, round: doc.submissionCount },
             });
             newStatus = st;
@@ -423,8 +450,8 @@ export async function performAction(documentId: string, input: ActionInput, acto
           }
           newStatus = await statusByCode(tx, targetCode);
           Object.assign(docUpdate, { currentHolderId: null, currentDepartmentId: doc.departmentId, currentHolderNote: STAGES[stageIndex(targetCode)].label });
-          summary = `Quản trị viên hoàn lùi bước: "${doc.status.name}" → "${newStatus.name}"`;
-          await addActivity(tx, { documentId: doc.id, type: "STATUS_CHANGE", actorId: actor.id, departmentId: actor.departmentId, statusId: newStatus.id, at, content: `${summary}. Lý do: ${input.note}`, instant: true });
+          summary = `${changeStage ? "Đổi trạng thái" : "Quản trị viên hoàn lùi bước"}: "${doc.status.name}" → "${newStatus.name}"`;
+          await addActivity(tx, { documentId: doc.id, type: "STATUS_CHANGE", actorId: actor.id, departmentId: actor.departmentId, statusId: newStatus.id, at, content: input.note ? `${summary}. Lý do: ${input.note}` : summary, instant: true });
           break;
         }
 
@@ -451,7 +478,7 @@ export async function performAction(documentId: string, input: ActionInput, acto
         }
       }
       await tx.document.update({ where: { id: doc.id }, data: docUpdate });
-      await audit({ userId: actor.id, action: `document.${input.action}`, entity: "Document", entityId: doc.id, detail: { code: doc.code, summary, input }, ip }, tx);
+      await audit({ userId: actor.id, action: `document.${request.action}`, entity: "Document", entityId: doc.id, detail: { code: doc.code, summary, input: request }, ip }, tx);
       return { ok: true, summary };
     },
     { timeout: 20_000 },
