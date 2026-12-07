@@ -99,6 +99,7 @@ export const PREPARER_CONFIRM_MODES = {
   "0": "Người có thẩm quyền tự bấm xác nhận (PTLQ, QLPB, Ban kiểm soát)",
   "1": "Người lập xác nhận thay PTLQ / QLPB",
   "2": "Người lập xác nhận tất cả các bước (PTLQ, QLPB, Ban kiểm soát kiểm duyệt / trả về, TGĐ đã ký)",
+  "3": "In xong chuyển thẳng Ban kiểm soát (bỏ qua PTLQ, QLPB)",
 } as const;
 
 export const DEFAULT_SETTINGS: Record<string, { value: string; label: string }> = {

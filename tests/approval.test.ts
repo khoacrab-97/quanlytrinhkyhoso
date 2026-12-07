@@ -208,6 +208,35 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     }
   });
 
+  test("Chế độ in xong chuyển thẳng Ban kiểm soát: bỏ qua PTLQ và QLPB, không ghi mốc xác nhận của hai bước này", async () => {
+    const type = await prisma.documentType.findFirstOrThrow();
+    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const doc = await createDocument(
+      { docNumber: null, title: "Hồ sơ in xong chuyển thẳng BKS", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
+      u.lap,
+      { isSample: true },
+    );
+    const st = async () => (await prisma.document.findUniqueOrThrow({ where: { id: doc.id }, include: { status: true } })).status.code;
+    const pend = async (who: string) => (await prisma.document.count({ where: { AND: [{ id: doc.id }, pendingForWhere(await loadApprover(prisma, u[who].id))] } })) === 1;
+    try {
+      await setMode("3");
+      await performAction(doc.id, { action: "submit", withdrawPending: true }, u.lap);
+      assert.equal(await st(), "STAGE_BKS");
+      assert.equal(await pend("bks"), true, "Ban kiểm soát thấy chờ xác nhận");
+      assert.equal(await pend("ptlq1"), false);
+      assert.equal(await pend("qlpb"), false);
+      assert.equal(await sees("bks", "BKS"), true);
+      const marks = await prisma.documentActivity.count({ where: { documentId: doc.id, type: { in: ["FORWARD", "APPROVE"] } } });
+      assert.equal(marks, 0, "không ghi mốc Đã kiểm tra / Đã phê duyệt");
+      await assert.rejects(() => performAction(doc.id, { action: "advance", stage: "STAGE_CEO" as never }, u.lap), /Chỉ Ban kiểm soát/);
+      await performAction(doc.id, { action: "advance", stage: "STAGE_CEO" as never }, u.bks);
+      assert.equal(await st(), "STAGE_CEO");
+    } finally {
+      await setMode("0");
+      await prisma.document.delete({ where: { id: doc.id } });
+    }
+  });
+
   test("Chế độ người lập xác nhận tất cả: người lập xác nhận PTLQ, QLPB, BKS, trả về kèm nội dung và TGĐ đã ký", async () => {
     const type = await prisma.documentType.findFirstOrThrow();
     const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });

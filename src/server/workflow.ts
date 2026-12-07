@@ -295,6 +295,20 @@ export async function performAction(documentId: string, request: ActionInput, ac
             handlerName: STAGES[0].label, statusId: newStatus.id, at,
             content: [summary, input.note].filter(Boolean).join(". "), meta: { stage: STATUS.STAGE_CHECK, round },
           });
+          // Chế độ phòng ban "3": in xong chuyển thẳng Ban kiểm soát, bỏ qua Phụ trách liên quan và Quản lý phòng ban
+          // (ghi là đổi trạng thái, không ghi mốc Đã kiểm tra / Đã phê duyệt vì không ai xác nhận các bước này)
+          if (doc.department.preparerConfirmMode === "3") {
+            newStatus = await statusByCode(tx, STATUS.STAGE_BKS);
+            const why = "cấu hình phòng ban: in xong chuyển thẳng Ban kiểm soát";
+            await addActivity(tx, {
+              documentId: doc.id, type: "STATUS_CHANGE", actorId: actor.id, departmentId: doc.departmentId,
+              handlerName: STAGES[2].label, statusId: newStatus.id, at,
+              content: `Chuyển thẳng ${STAGES[2].label} (${why})`, meta: { stage: STATUS.STAGE_BKS, round },
+            });
+            summary += ` → ${STAGES[2].label} (${why})`;
+            docUpdate.currentHolderNote = STAGES[2].label;
+            break;
+          }
           // Bỏ qua bước Phụ trách liên quan, chuyển thẳng Quản lý phòng ban khi:
           // - người lập là Phụ trách liên quan (không cần ký ô Phụ trách liên quan), hoặc
           // - phòng ban (khối của người lập) không có ai giữ vai trò Phụ trách liên quan

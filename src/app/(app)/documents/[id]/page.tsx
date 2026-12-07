@@ -188,10 +188,11 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
   // Mốc từng giai đoạn của lần nộp hiện tại (ghi nhận lúc người lập bấm xác nhận)
   const stamps: Record<string, Any> = {};
   if (doc.lastSubmittedAt) {
-    // Bỏ mốc của giai đoạn sau giai đoạn hiện tại (hồ sơ đã lùi bước)
+    // Bỏ mốc của giai đoạn sau giai đoạn hiện tại (hồ sơ đã lùi bước). Chỉ tính mốc xác nhận (như Theo dõi trình ký),
+    // không tính đổi trạng thái (vd chế độ in xong chuyển thẳng Ban kiểm soát)
     const cur = stageIndex(doc.status.code);
     for (const a of doc.activities) {
-      const i = a.status ? stageIndex(a.status.code) : -1;
+      const i = a.status && ["SUBMIT", "RESUBMIT", "FORWARD", "APPROVE"].includes(a.type) ? stageIndex(a.status.code) : -1;
       if (i >= 0 && (cur < 0 || i <= cur) && new Date(a.startedAt) >= new Date(doc.lastSubmittedAt)) stamps[a.status.code] = a;
     }
   }
