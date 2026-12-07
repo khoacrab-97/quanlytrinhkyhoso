@@ -5,7 +5,7 @@ import { use, useState } from "react";
 import { ArrowLeft, CheckCircle2, Lock, Pencil, Printer, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { api, useApi } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
-import { STAGE_CONFIRM_LABEL, STAGES, stageIndex } from "@/lib/constants";
+import { STAGE_CONFIRM_LABEL, STAGES, stageIndex, TO_BKS } from "@/lib/constants";
 import { ActionDialog, type ActionDoc } from "@/components/ActionDialog";
 import { SigningSheet, type SheetContent } from "@/components/SigningSheet";
 import { useMe } from "@/components/AppShell";
@@ -20,7 +20,7 @@ type Data = {
   };
   state: { canEdit: boolean; canEditOther: boolean; canPrint: boolean; canReprint: boolean; canResubmit: boolean; nextResubmitNo: number; bksReturned: boolean; atBks: boolean };
   versions: { id: string; code: string; resubmitNo: number; status: string; printedAt: string | null; printCount: number }[];
-  approval: { waitingFor: string | null; canConfirm: boolean; canReturn: boolean; stageTargets: string[] };
+  approval: { waitingFor: string | null; toBks: boolean; canConfirm: boolean; canReturn: boolean; stageTargets: string[] };
   stages: Record<string, { at: string; by: string } | null>;
 };
 
@@ -150,7 +150,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
               {state.canEditOther && <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => setOther(form.content.otherContent ?? "")}>Sửa Nội dung khác</Button>}
               {form.status === "PRINTED" && reprintOk && <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In lại</Button>}
               {me.role === "ADMIN" && form.status === "PRINTED" && <Button variant="ghost" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={removePrinted}>Xóa phiếu</Button>}
-              {state.canResubmit && <Button variant="warning" icon={<RotateCcw className="h-4 w-4" />} onClick={() => setResubmitOpen(true)}>Trình ký lại</Button>}
+              {state.canResubmit && state.bksReturned && <Button variant="warning" icon={<RotateCcw className="h-4 w-4" />} onClick={() => setResubmitOpen(true)}>Trình ký lại</Button>}
             </div>
           </div>
           {form.status === "DRAFT" && (
@@ -177,7 +177,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
               {STAGES.map((s, i) => {
                 const stamp = stages[s.code];
                 const head = stageHead(s.done);
-                const waiting = i === cur + 1;
+                const waiting = i === cur + 1 && !approval.toBks;
                 return (
                   <li key={s.code} className={cx("rounded-lg border px-3 py-2", stamp ? "border-emerald-200 bg-emerald-50" : waiting ? "border-amber-300 bg-amber-50" : "border-slate-200")}>
                     <span className="block text-sm font-medium text-slate-800">{head.who}</span>
@@ -191,7 +191,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
             {(approval.waitingFor || approval.stageTargets.length > 0) && (
               <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
                 {approval.waitingFor && <span>Đang chờ <b>{approval.waitingFor}</b> xác nhận.</span>}
-                {approval.canConfirm && <Button onClick={() => openAct("advance")}>{STAGE_CONFIRM_LABEL[form.document.status.code]}</Button>}
+                {approval.canConfirm && <Button onClick={() => openAct("advance")}>{approval.toBks ? TO_BKS.label : STAGE_CONFIRM_LABEL[form.document.status.code]}</Button>}
                 {approval.canReturn && <Button variant="danger" icon={<Undo2 className="h-4 w-4" />} onClick={() => openAct("return")}>Trả về</Button>}
                 {approval.stageTargets.length > 0 && <Button variant="secondary" onClick={() => openAct("change_stage")}>Đổi trạng thái</Button>}
               </div>
@@ -275,7 +275,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
           <textarea className="input" rows={4} value={other ?? ""} onChange={(e) => setOther(e.target.value)} autoFocus />
         </Field>
       </Modal>
-      {act && <ActionDialog action={act.action} doc={act.doc} targets={approval.stageTargets} onClose={() => setAct(null)} onDone={() => mutate()} />}
+      {act && <ActionDialog action={act.action} doc={act.doc} targets={approval.stageTargets} toBks={approval.toBks} onClose={() => setAct(null)} onDone={() => mutate()} />}
       {dialog}
     </>
   );

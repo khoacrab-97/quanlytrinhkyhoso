@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { can } from "@/lib/permissions";
-import { STAGES, stageIndex } from "@/lib/constants";
+import { shownStatus, STAGES, stageIndex, waitsToBks } from "@/lib/constants";
 import { handler } from "@/server/api";
 import { buildDocumentWhere } from "@/server/documents";
 import { canModifyDocument } from "@/server/scope";
@@ -77,9 +77,11 @@ export const GET = handler(async ({ req, user }) => {
     const ad = { statusCode: r.status.code, departmentId, preparerDivisionId: r.preparer.divisionId, preparerId, preparerConfirmMode: r.department.preparerConfirmMode };
     return {
       ...rest,
+      status: shownStatus(r.status, r.department.preparerConfirmMode),
       stages,
       canConfirm: process && canConfirm(approver, ad),
       canReturn: process && canReturn(approver, ad),
+      toBks: waitsToBks(ad.preparerConfirmMode, ad.statusCode),
       latestForm: signingForms[0] ?? null,
       canProcess: process && canModifyDocument(user, { preparerId, submitterId, currentHolderId, createdById, departmentId, projectId }),
     };

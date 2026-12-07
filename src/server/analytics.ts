@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { daysBetween, monthKey, monthLabel, pct, periodKey, periodLabel, round1 } from "@/lib/dates";
 import { documentScopeWhere } from "./scope";
 import type { CurrentUser } from "./session";
-import { STAGES, projectLabel, stageIndex } from "@/lib/constants";
+import { STAGES, projectLabel, shownStatus, stageIndex } from "@/lib/constants";
 
 export const FORMULAS = {
   total: "Số hồ sơ (chưa bị xóa) có ngày lập trong khoảng thời gian và thỏa bộ lọc",
@@ -70,7 +70,7 @@ const docSelect = {
   status: { select: { name: true, color: true, category: true, code: true } },
   type: { select: { id: true, name: true } },
   project: { select: { id: true, code: true, name: true } },
-  department: { select: { id: true, name: true } },
+  department: { select: { id: true, name: true, preparerConfirmMode: true } },
   preparer: { select: { id: true, fullName: true } },
   currentHolder: { select: { fullName: true } },
   currentDepartment: { select: { name: true } },
@@ -181,9 +181,10 @@ export async function dashboard(user: CurrentUser, f: Filters) {
 
   const statusMap = new Map<string, { name: string; color: string; value: number }>();
   for (const d of docs) {
-    const s = statusMap.get(d.status.name) ?? { name: d.status.name, color: d.status.color, value: 0 };
+    const st = shownStatus(d.status, d.department.preparerConfirmMode);
+    const s = statusMap.get(st.name) ?? { name: st.name, color: st.color, value: 0 };
     s.value++;
-    statusMap.set(d.status.name, s);
+    statusMap.set(st.name, s);
   }
 
   const byType = [...groupCount(docs, (d) => d.type.name)].map(([name, ds]) => ({

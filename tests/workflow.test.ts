@@ -151,7 +151,7 @@ describe("Luồng 4 giai đoạn, Ban kiểm soát trả nhiều lần", () => {
         id: true, code: true, title: true, preparedDate: true, firstSubmittedAt: true, lastSubmittedAt: true, approvedAt: true, completedAt: true, returnCount: true, submissionCount: true,
         priority: true, lastActivityAt: true, departmentId: true, preparerId: true, currentHolderNote: true, projectText: true,
         status: { select: { name: true, color: true, category: true, code: true } }, type: { select: { id: true, name: true } },
-        project: { select: { id: true, code: true, name: true } }, department: { select: { id: true, name: true } }, preparer: { select: { id: true, fullName: true } },
+        project: { select: { id: true, code: true, name: true } }, department: { select: { id: true, name: true, preparerConfirmMode: true } }, preparer: { select: { id: true, fullName: true } },
         currentHolder: { select: { fullName: true } }, currentDepartment: { select: { name: true } },
       },
     });

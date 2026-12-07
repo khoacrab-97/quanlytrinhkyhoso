@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { api, useApi } from "@/lib/client";
 import { daysBetween, fmtDate, fmtDateTime, round1 } from "@/lib/dates";
-import { ACTIVITY_LABELS, FIX_STATUS_LABELS, PRIORITY_LABELS, STAGE_CONFIRM_LABEL, STATUS, projectLabel, stageIndex } from "@/lib/constants";
+import { ACTIVITY_LABELS, FIX_STATUS_LABELS, PRIORITY_LABELS, STAGE_CONFIRM_LABEL, STATUS, TO_BKS, projectLabel, stageIndex } from "@/lib/constants";
 import { ActionDialog, ACTION_META } from "@/components/ActionDialog";
 import { useMe } from "@/components/AppShell";
 import { Badge, Button, Card, cx, Empty, ErrorBox, Field, Modal, Spinner, StatusBadge, Tabs, useConfirm, useToast } from "@/components/ui";
@@ -176,7 +176,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
   const me = useMe();
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
-  const { data, error, mutate } = useApi<{ doc: Any; perms: Record<string, boolean>; actions: string[]; approval: { waitingFor: string | null; canConfirm: boolean; canReturn: boolean; stageTargets: string[] } }>(`/api/documents/${id}`);
+  const { data, error, mutate } = useApi<{ doc: Any; perms: Record<string, boolean>; actions: string[]; approval: { waitingFor: string | null; toBks: boolean; canConfirm: boolean; canReturn: boolean; stageTargets: string[] } }>(`/api/documents/${id}`);
   const { data: lkUsers } = useApi<Any>("/api/lookups");
   const [tab, setTab] = useState("timeline");
   const [action, setAction] = useState<string | null>(null);
@@ -209,7 +209,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
     ...c,
     mark: c.title === "Ban kiểm soát" && lastReturn ? { name: "Trả về - chờ in ký lại", color: red }
       : c.stamp ? done
-      : wait && doc.status.code === wait ? PENDING_MARK[wait]
+      : wait && doc.status.code === wait && !approval.toBks ? PENDING_MARK[wait]
       : null,
   }));
   const totalErrors = doc.returns.reduce((a: number, r: Any) => a + r.errors.length, 0);
@@ -282,7 +282,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
         {(approval.waitingFor || approval.stageTargets.length > 0) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
             {approval.waitingFor && <span>Đang chờ <b>{approval.waitingFor}</b> xác nhận.</span>}
-            {approval.canConfirm && <Button onClick={() => setAction("advance")}>{STAGE_CONFIRM_LABEL[doc.status.code]}</Button>}
+            {approval.canConfirm && <Button onClick={() => setAction("advance")}>{approval.toBks ? TO_BKS.label : STAGE_CONFIRM_LABEL[doc.status.code]}</Button>}
             {approval.canReturn && <Button variant="danger" onClick={() => setAction("return")}>Trả về</Button>}
             {approval.stageTargets.length > 0 && <Button variant="secondary" onClick={() => setAction("change_stage")}>Đổi trạng thái</Button>}
           </div>
@@ -375,7 +375,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
                   );
                 })}
                 {PENDING_MARK[doc.status.code] && (() => {
-                  const mk = PENDING_MARK[doc.status.code];
+                  const mk = approval.toBks ? { title: "Người lập", name: TO_BKS.waiting, color: MARK_COLOR.yellow } : PENDING_MARK[doc.status.code];
                   const since = [...doc.activities].reverse().find((a: Any) => a.status?.code === doc.status.code)?.startedAt;
                   return (
                     <li className="mb-5 ml-5">
@@ -532,7 +532,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
         </Card>
       </div>
 
-      <ActionDialog action={action} doc={doc} targets={approval.stageTargets} onClose={() => setAction(null)} onDone={() => mutate()} />
+      <ActionDialog action={action} doc={doc} targets={approval.stageTargets} toBks={approval.toBks} onClose={() => setAction(null)} onDone={() => mutate()} />
       {editRet && <ReturnEditor ret={editRet} users={lkUsers?.users ?? []} onClose={() => setEditRet(null)} onDone={() => mutate()} />}
       {dialog}
     </div>

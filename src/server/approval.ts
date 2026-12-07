@@ -10,12 +10,13 @@
 //  người có thẩm quyền vẫn xác nhận được như cũ:
 //  - "1": người lập bấm xác nhận thay ở 2 giai đoạn Phụ trách liên quan và Quản lý phòng ban
 //  - "2": người lập bấm xác nhận thay ở tất cả các giai đoạn, gồm Ban kiểm soát (kiểm duyệt / trả về kèm nội dung) và TGĐ đã ký
+//  - "3": in xong chỉ người lập bấm "Đã chuyển BKS" (bỏ qua Phụ trách liên quan, Quản lý phòng ban)
 //  Đổi trạng thái (không bắt buộc lý do):
 //  - Người tạo hồ sơ (người lập / người tạo hộ): chỉ lùi bước trước khi tới Ban kiểm soát (QLPB ký duyệt -> Trình PTLQ)
 //  - Ban kiểm soát: đổi trong phạm vi "BKS đã kiểm duyệt" (Chờ TGĐ ký) và "TGĐ đã ký"
 // =============================================================
 import type { Prisma } from "@prisma/client";
-import { STATUS } from "@/lib/constants";
+import { STATUS, TO_BKS, waitsToBks } from "@/lib/constants";
 import { can, type RoleName } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
@@ -38,6 +39,7 @@ export type ApprovalDoc = { statusCode: string; departmentId: string; preparerDi
 const PREPARER_STAGES: Record<string, string[]> = {
   "1": [STATUS.STAGE_CHECK, STATUS.STAGE_MANAGER],
   "2": [STATUS.STAGE_CHECK, STATUS.STAGE_MANAGER, STATUS.STAGE_BKS, STATUS.STAGE_CEO],
+  "3": [STATUS.STAGE_CHECK],
 };
 /** Người này là người lập và chế độ của phòng ban cho phép người lập xác nhận thay ở giai đoạn này */
 const byPreparerMode = (a: Approver, d: ApprovalDoc, stage: string) =>
@@ -65,6 +67,7 @@ export function canConfirm(a: Approver, d: ApprovalDoc) {
   if (!WAITING_FOR[d.statusCode]) return false;
   if (a.role === "ADMIN") return true;
   if (byPreparerMode(a, d, d.statusCode)) return true;
+  if (waitsToBks(d.preparerConfirmMode, d.statusCode)) return false; // chế độ "3": chỉ người lập chuyển Ban kiểm soát
   switch (d.statusCode) {
     case STATUS.STAGE_CHECK:
       return a.isRelatedPerson && a.departmentId === d.departmentId && (!d.preparerDivisionId || a.divisionId === d.preparerDivisionId);
@@ -78,6 +81,7 @@ export function canConfirm(a: Approver, d: ApprovalDoc) {
 /** Người dùng có thẩm quyền xác nhận giai đoạn hồ sơ đang chờ (cùng quy tắc với canConfirm, không gồm Quản trị viên) */
 export function approverUserWhere(d: ApprovalDoc): Prisma.UserWhereInput | null {
   const base = { active: true, deletedAt: null };
+  if (waitsToBks(d.preparerConfirmMode, d.statusCode)) return null; // chế độ "3": chờ người lập, không nhắc Phụ trách liên quan
   switch (d.statusCode) {
     case STATUS.STAGE_CHECK:
       return { ...base, isRelatedPerson: true, departmentId: d.departmentId, ...(d.preparerDivisionId ? { divisionId: d.preparerDivisionId } : {}) };
@@ -120,8 +124,11 @@ export async function approvalFor(
     prisma.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true } }),
   ]);
   const ad: ApprovalDoc = { statusCode: doc.status.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerId: doc.preparerId, preparerConfirmMode: doc.department.preparerConfirmMode };
+  const toBks = waitsToBks(ad.preparerConfirmMode, ad.statusCode);
   return {
-    waitingFor: WAITING_FOR[doc.status.code] ?? null,
+    waitingFor: toBks ? TO_BKS.who : WAITING_FOR[doc.status.code] ?? null,
+    /** Chế độ "3": hồ sơ đang chờ người lập bấm Đã chuyển BKS */
+    toBks,
     canConfirm: process && canConfirm(approver, ad),
     canReturn: process && canReturn(approver, ad),
     // Quản trị viên / Quản lý dùng Đổi trạng thái ngoài luồng (mọi trạng thái, bắt buộc lý do)
@@ -136,6 +143,7 @@ export function pendingForWhere(a: Approver): Prisma.DocumentWhereInput {
     or.push({
       status: { code: STATUS.STAGE_CHECK },
       departmentId: a.departmentId,
+      department: { preparerConfirmMode: { not: "3" } },
       ...(a.divisionId ? { preparer: { OR: [{ divisionId: a.divisionId }, { divisionId: null }] } } : { preparer: { divisionId: null } }),
     });
   }

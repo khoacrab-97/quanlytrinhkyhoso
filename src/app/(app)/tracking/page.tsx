@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CheckCircle2, Printer, Undo2 } from "lucide-react";
 import { qs, useApi, useLookups } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
-import { STAGE_CONFIRM_LABEL, STAGES, STATUS } from "@/lib/constants";
+import { STAGE_CONFIRM_LABEL, STAGES, STATUS, TO_BKS } from "@/lib/constants";
 import { ActionDialog, type ActionDoc } from "@/components/ActionDialog";
 import { useMe } from "@/components/AppShell";
 import { Badge, Button, Card, cx, ErrorBox, PageHeader, Pagination, Select, Spinner, StatusBadge, Tabs } from "@/components/ui";
@@ -14,7 +14,7 @@ type Row = {
   id: string; code: string; title: string; submissionCount: number; returnCount: number; lastSubmittedAt: string | null;
   status: { id: string; code: string; name: string; color: string; category: string };
   department: { name: string }; project: { code: string } | null; projectText: string | null; preparer: { fullName: string };
-  stages: Record<string, Stamp>; latestForm: { id: string; code: string; status: string } | null; canProcess: boolean; canConfirm: boolean; canReturn: boolean;
+  stages: Record<string, Stamp>; latestForm: { id: string; code: string; status: string } | null; canProcess: boolean; canConfirm: boolean; canReturn: boolean; toBks: boolean;
 };
 type Res = { total: number; rows: Row[]; counts: Record<string, number>; pendingCount: number };
 
@@ -37,7 +37,7 @@ export default function TrackingPage() {
   const [view, setView] = useState("open");
   const [f, setF] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
-  const [act, setAct] = useState<{ action: string; doc: ActionDoc } | null>(null);
+  const [act, setAct] = useState<{ action: string; doc: ActionDoc; toBks?: boolean } | null>(null);
   const set = (k: string, v: string) => { setF((x) => ({ ...x, [k]: v })); setPage(1); };
   const { data, error, mutate } = useApi<Res>(`/api/tracking${qs({ ...f, view, page, pageSize: 30 })}`);
   const statuses = lk?.statuses ?? [];
@@ -112,7 +112,7 @@ export default function TrackingPage() {
                       {STAGES.map((s) => <td key={s.code} className="td text-sm"><StampCell s={r.stages[s.code]} verb={stageHead(s.done).verb} /></td>)}
                       <td className="td"><StatusBadge status={r.status} /></td>
                       <td className="td whitespace-nowrap text-right">
-                        {r.canConfirm && <Button size="sm" onClick={() => setAct({ action: "advance", doc })}>{STAGE_CONFIRM_LABEL[r.status.code]}</Button>}
+                        {r.canConfirm && <Button size="sm" onClick={() => setAct({ action: "advance", doc, toBks: r.toBks })}>{r.toBks ? TO_BKS.label : STAGE_CONFIRM_LABEL[r.status.code]}</Button>}
                         {r.canReturn && <Button size="sm" variant="danger" className="ml-1" icon={<Undo2 className="h-3.5 w-3.5" />} onClick={() => setAct({ action: "return", doc })}>Trả về</Button>}
                         {r.canProcess && returned && r.latestForm && <Link href={`/forms/${r.latestForm.id}`}><Button size="sm" variant="warning" icon={<Printer className="h-3.5 w-3.5" />}>In ký lại</Button></Link>}
                         {r.canProcess && me.approvalRole !== "BKS" && r.status.category === "DRAFT" && (r.latestForm
@@ -128,7 +128,7 @@ export default function TrackingPage() {
         )}
         <div className="border-t border-slate-100 px-3"><Pagination page={page} pageSize={30} total={data?.total ?? 0} onPage={setPage} /></div>
       </Card>
-      {act && <ActionDialog action={act.action} doc={act.doc} onClose={() => setAct(null)} onDone={() => mutate()} />}
+      {act && <ActionDialog action={act.action} doc={act.doc} toBks={act.toBks} onClose={() => setAct(null)} onDone={() => mutate()} />}
     </div>
   );
 }

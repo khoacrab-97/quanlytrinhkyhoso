@@ -208,28 +208,41 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
     }
   });
 
-  test("Chế độ in xong chuyển thẳng Ban kiểm soát: bỏ qua PTLQ và QLPB, không ghi mốc xác nhận của hai bước này", async () => {
+  test("Chế độ Đã chuyển BKS: in xong chờ người lập bấm Đã chuyển BKS (vẫn in ký lại được), bỏ qua PTLQ và QLPB", async () => {
     const type = await prisma.documentType.findFirstOrThrow();
     const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
-      { docNumber: null, title: "Hồ sơ in xong chuyển thẳng BKS", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
+      { docNumber: null, title: "Hồ sơ chờ Đã chuyển BKS", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
       u.lap,
       { isSample: true },
     );
     const st = async () => (await prisma.document.findUniqueOrThrow({ where: { id: doc.id }, include: { status: true } })).status.code;
     const pend = async (who: string) => (await prisma.document.count({ where: { AND: [{ id: doc.id }, pendingForWhere(await loadApprover(prisma, u[who].id))] } })) === 1;
+    const ping = (who: string) => prisma.notification.count({ where: { userId: u[who].id, type: "PENDING_APPROVAL", documentId: doc.id } });
+    const adv = (who: string, stage: string) => performAction(doc.id, { action: "advance", stage: stage as never }, u[who]);
     try {
       await setMode("3");
       await performAction(doc.id, { action: "submit", withdrawPending: true }, u.lap);
+      assert.equal(await st(), "STAGE_CHECK", "in xong: chờ người lập bấm Đã chuyển BKS");
+      assert.equal(await pend("lap"), true, "hiện trong Chờ tôi xác nhận của người lập");
+      assert.equal(await pend("ptlq1"), false, "Phụ trách liên quan không phải xác nhận");
+      assert.equal(await ping("ptlq1"), 0, "không nhắc Phụ trách liên quan");
+      await assert.rejects(() => adv("ptlq1", "STAGE_MANAGER"), /Chỉ người lập được bấm Đã chuyển BKS/);
+      await assert.rejects(() => adv("lap", "STAGE_MANAGER"), /chỉ chuyển sang Ban kiểm soát/);
+
+      // Chưa bấm Đã chuyển BKS: vẫn in ký lại được
+      await performAction(doc.id, { action: "submit", withdrawPending: true }, u.lap);
+      assert.equal(await st(), "STAGE_CHECK");
+
+      await adv("lap", "STAGE_BKS");
       assert.equal(await st(), "STAGE_BKS");
       assert.equal(await pend("bks"), true, "Ban kiểm soát thấy chờ xác nhận");
-      assert.equal(await pend("ptlq1"), false);
-      assert.equal(await pend("qlpb"), false);
-      assert.equal(await sees("bks", "BKS"), true);
+      assert.equal(await ping("bks"), 1, "Ban kiểm soát được nhắc");
+      assert.equal(await pend("lap"), false);
       const marks = await prisma.documentActivity.count({ where: { documentId: doc.id, type: { in: ["FORWARD", "APPROVE"] } } });
       assert.equal(marks, 0, "không ghi mốc Đã kiểm tra / Đã phê duyệt");
-      await assert.rejects(() => performAction(doc.id, { action: "advance", stage: "STAGE_CEO" as never }, u.lap), /Chỉ Ban kiểm soát/);
-      await performAction(doc.id, { action: "advance", stage: "STAGE_CEO" as never }, u.bks);
+      await assert.rejects(() => performAction(doc.id, { action: "submit", withdrawPending: true }, u.lap), /không được rút về/, "đã chuyển BKS thì không in ký lại được");
+      await adv("bks", "STAGE_CEO");
       assert.equal(await st(), "STAGE_CEO");
     } finally {
       await setMode("0");

@@ -14,7 +14,7 @@ import { AppErrorLite } from "./errors";
 import { createDocument } from "./documents";
 import { canModifyDocument, documentScopeWhere } from "./scope";
 import { formatFormCode, performAction } from "./workflow";
-import { NO_WITHDRAW_STAGES, noWithdrawMessage, STAGES, stageIndex } from "@/lib/constants";
+import { NO_WITHDRAW_STAGES, noWithdrawMessage, shownStatus, STAGES, stageIndex } from "@/lib/constants";
 import { approvalFor, BKS_DEPARTMENT_CODE } from "./approval";
 import { reportOffCatalog } from "./offCatalog";
 import type { CurrentUser } from "./session";
@@ -198,7 +198,8 @@ export async function getForm(user: CurrentUser, id: string) {
     formState(user, form),
     prisma.signingForm.findMany({ where: { documentId: form.documentId }, orderBy: { resubmitNo: "asc" }, select: { id: true, code: true, resubmitNo: true, status: true, printedAt: true, printCount: true } }),
   ]);
-  return { form: full, state, versions, approval: await approvalFor(user, form.document), stages: await stageStamps(form.document.id, form.document.lastSubmittedAt, form.document.status.code) };
+  const shownForm = { ...full, document: { ...full.document, status: shownStatus(full.document.status, form.document.department.preparerConfirmMode) } };
+  return { form: shownForm, state, versions, approval: await approvalFor(user, form.document), stages: await stageStamps(form.document.id, form.document.lastSubmittedAt, form.document.status.code) };
 }
 
 /** Mốc từng giai đoạn của lần nộp hiện tại (thời điểm + người xác nhận), như Theo dõi trình ký; bỏ mốc của giai đoạn sau giai đoạn hiện tại (đã lùi bước) */
@@ -382,7 +383,7 @@ export function listWhere(user: CurrentUser, p: z.infer<typeof listSchema>): Pri
 
 export const formListInclude = {
   createdBy: { select: { id: true, fullName: true } },
-  document: { select: { id: true, code: true, title: true, projectText: true, project: { select: { code: true, name: true } }, department: { select: { name: true } }, status: { select: { name: true, color: true } } } },
+  document: { select: { id: true, code: true, title: true, projectText: true, project: { select: { code: true, name: true } }, department: { select: { name: true, preparerConfirmMode: true } }, status: { select: { code: true, name: true, color: true } } } },
 } satisfies Prisma.SigningFormInclude;
 
 export async function listForms(user: CurrentUser, p: z.infer<typeof listSchema>) {
@@ -418,5 +419,6 @@ export async function listForms(user: CurrentUser, p: z.infer<typeof listSchema>
   };
   const byUser = tally((f) => f.createdById, (f) => f.createdBy.fullName);
   const byDepartment = tally((f) => f.document.departmentId, (f) => f.document.department.name);
-  return { total, page: p.page, pageSize: p.pageSize, rows, stats, byUser, byDepartment };
+  const shownRows = rows.map((r) => ({ ...r, document: { ...r.document, status: shownStatus(r.document.status, r.document.department.preparerConfirmMode) } }));
+  return { total, page: p.page, pageSize: p.pageSize, rows: shownRows, stats, byUser, byDepartment };
 }

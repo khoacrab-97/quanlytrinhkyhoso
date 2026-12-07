@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { shownStatus } from "@/lib/constants";
 import { handler } from "@/server/api";
 import { fileResponse, toXlsx } from "@/server/exporters";
 import { formListInclude, listSchema, listWhere, type FormContent } from "@/server/signingForms";
@@ -13,7 +14,7 @@ export const GET = handler(async ({ req, user }) => {
       code: f.code, document: f.document.code, docTitle: c.docTitle, project: c.projectName, partner: c.partnerName, department: c.departmentName,
       kind: f.status === "DRAFT" ? "Đang soạn" : f.resubmitNo === 0 ? "Lần đầu" : `Trình lần ${f.resubmitNo + 1}`,
       reason: f.resubmitReason ?? "", submitDate: c.submitDate, printedAt: f.printedAt, printCount: f.printCount,
-      createdBy: f.createdBy.fullName, status: f.document.status.name, other: c.otherContent,
+      createdBy: f.createdBy.fullName, status: shownStatus(f.document.status, f.document.department.preparerConfirmMode).name, other: c.otherContent,
     };
   });
   const buf = await toXlsx({

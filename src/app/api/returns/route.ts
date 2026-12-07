@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { shownStatus } from "@/lib/constants";
 import { handler } from "@/server/api";
 import { documentScopeWhere } from "@/server/scope";
 
@@ -45,7 +46,7 @@ export const GET = handler(async ({ req, user }) => {
       skip: (p.page - 1) * p.pageSize,
       take: p.pageSize,
       include: {
-        document: { select: { id: true, code: true, title: true, returnCount: true, projectText: true, project: { select: { code: true } }, preparer: { select: { fullName: true } }, status: { select: { name: true, color: true } } } },
+        document: { select: { id: true, code: true, title: true, returnCount: true, projectText: true, project: { select: { code: true } }, preparer: { select: { fullName: true } }, department: { select: { preparerConfirmMode: true } }, status: { select: { code: true, name: true, color: true } } } },
         errors: { include: { category: { select: { name: true } }, reason: { select: { name: true } } } },
         responsible: { select: { id: true, fullName: true } },
         receivedBy: { select: { fullName: true } },
@@ -56,5 +57,6 @@ export const GET = handler(async ({ req, user }) => {
     prisma.documentReturn.groupBy({ by: ["fixStatus"], where, _count: true }),
   ]);
   const docs = await prisma.documentReturn.findMany({ where, distinct: ["documentId"], select: { documentId: true } });
-  return { total, page: p.page, pageSize: p.pageSize, rows, stats: Object.fromEntries(stats.map((s) => [s.fixStatus, s._count])), distinctDocs: docs.length };
+  const shownRows = rows.map((r) => ({ ...r, document: { ...r.document, status: shownStatus(r.document.status, r.document.department.preparerConfirmMode) } }));
+  return { total, page: p.page, pageSize: p.pageSize, rows: shownRows, stats: Object.fromEntries(stats.map((s) => [s.fixStatus, s._count])), distinctDocs: docs.length };
 });

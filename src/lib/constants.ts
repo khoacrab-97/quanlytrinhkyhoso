@@ -99,8 +99,14 @@ export const PREPARER_CONFIRM_MODES = {
   "0": "Người có thẩm quyền tự bấm xác nhận (PTLQ, QLPB, Ban kiểm soát)",
   "1": "Người lập xác nhận thay PTLQ / QLPB",
   "2": "Người lập xác nhận tất cả các bước (PTLQ, QLPB, Ban kiểm soát kiểm duyệt / trả về, TGĐ đã ký)",
-  "3": "In xong chuyển thẳng Ban kiểm soát (bỏ qua PTLQ, QLPB)",
+  "3": "In xong người lập bấm Đã chuyển BKS (bỏ qua PTLQ, QLPB)",
 } as const;
+/** Chế độ "3": in xong hồ sơ dừng ở giai đoạn đầu (vẫn in lại / trình ký lại được), người lập bấm "Đã chuyển BKS" thì tới Ban kiểm soát */
+export const TO_BKS = { label: "Đã chuyển BKS", done: "Đã chuyển Ban kiểm soát", waiting: "Chờ chuyển Ban kiểm soát", who: "Người lập (bấm Đã chuyển BKS)" } as const;
+export const waitsToBks = (mode: string | null | undefined, statusCode: string) => mode === "3" && statusCode === STATUS.STAGE_CHECK;
+/** Nhãn trạng thái hiển thị: phòng ban chế độ "3" ở giai đoạn đầu thì là "Chờ chuyển Ban kiểm soát" thay cho "Trình Phụ trách liên quan" */
+export const shownStatus = <T extends { code: string; name: string }>(s: T, mode: string | null | undefined): T =>
+  waitsToBks(mode, s.code) ? { ...s, name: TO_BKS.waiting } : s;
 
 export const DEFAULT_SETTINGS: Record<string, { value: string; label: string }> = {
 };

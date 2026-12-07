@@ -3,7 +3,7 @@
 // Thời điểm luôn ghi nhận theo giờ máy chủ lúc bấm xác nhận.
 import { useEffect, useState } from "react";
 import { api, useLookups } from "@/lib/client";
-import { STAGE_CONFIRM_LABEL, STAGES, stageIndex } from "@/lib/constants";
+import { STAGE_CONFIRM_LABEL, STAGES, STATUS, stageIndex, TO_BKS } from "@/lib/constants";
 import { Button, ErrorBox, Field, Modal, Select, useToast } from "./ui";
 
 export const ACTION_META: Record<string, { label: string; variant: "primary" | "secondary" | "danger" | "success" | "warning"; desc: string }> = {
@@ -28,14 +28,14 @@ const STAGE_CHANGE_LABEL: Record<string, string> = {
 
 export type ActionDoc = { id: string; code?: string; title?: string; status: { code: string; name?: string } };
 
-/** targets: trạng thái được đổi sang (Đổi trạng thái theo giai đoạn) */
-export function ActionDialog({ action, doc, targets = [], onClose, onDone }: { action: string | null; doc: ActionDoc; targets?: string[]; onClose: () => void; onDone: () => void }) {
+/** targets: trạng thái được đổi sang (Đổi trạng thái theo giai đoạn); toBks: chế độ "3", xác nhận là Đã chuyển BKS */
+export function ActionDialog({ action, doc, targets = [], toBks = false, onClose, onDone }: { action: string | null; doc: ActionDoc; targets?: string[]; toBks?: boolean; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const { data: lk } = useLookups();
   const [f, setF] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const next = STAGES[stageIndex(doc.status.code) + 1];
+  const next = toBks ? { code: STATUS.STAGE_BKS, done: TO_BKS.done } : STAGES[stageIndex(doc.status.code) + 1];
 
   useEffect(() => {
     if (!action) return;
@@ -45,7 +45,7 @@ export function ActionDialog({ action, doc, targets = [], onClose, onDone }: { a
 
   if (!action || !lk) return null;
   const meta = ACTION_META[action];
-  const title = action === "advance" ? STAGE_CONFIRM_LABEL[doc.status.code] ?? meta.label : meta.label;
+  const title = action === "advance" ? (toBks ? TO_BKS.label : STAGE_CONFIRM_LABEL[doc.status.code]) ?? meta.label : meta.label;
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
 
   const run = async () => {

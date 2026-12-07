@@ -7,6 +7,7 @@ import { canModifyDocument, documentScopeWhere } from "@/server/scope";
 import { allowedActions } from "@/server/workflow";
 import { loadModifiable } from "@/server/guards";
 import { approvalFor } from "@/server/approval";
+import { shownStatus } from "@/lib/constants";
 
 type P = { id: string };
 const userSel = { select: { id: true, fullName: true } };
@@ -52,8 +53,16 @@ export const GET = handler<P>(async ({ user, params }) => {
   });
   if (!doc) throw notFound("Hồ sơ");
   const modify = canModifyDocument(user, doc);
+  // Nhãn trạng thái theo chế độ của phòng ban (chế độ "3": Chờ chuyển Ban kiểm soát)
+  const m = doc.department.preparerConfirmMode;
+  const shown = {
+    ...doc,
+    status: shownStatus(doc.status, m),
+    activities: doc.activities.map((a) => (a.status ? { ...a, status: shownStatus(a.status, m) } : a)),
+    statusHistory: doc.statusHistory.map((h) => ({ ...h, fromStatus: h.fromStatus && shownStatus(h.fromStatus, m), toStatus: shownStatus(h.toStatus, m) })),
+  };
   return {
-    doc,
+    doc: shown,
     perms: {
       edit: modify && can(user.role, "document.edit"),
       process: modify && can(user.role, "document.process"),

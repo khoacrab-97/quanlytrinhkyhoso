@@ -8,7 +8,7 @@
 import { z } from "zod";
 import type { ActivityType, DocumentStatus, Prisma, StatusCategory } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { NO_WITHDRAW_STAGES, noWithdrawMessage, STAGES, STATUS, stageIndex } from "@/lib/constants";
+import { NO_WITHDRAW_STAGES, noWithdrawMessage, STAGES, STATUS, stageIndex, TO_BKS, waitsToBks } from "@/lib/constants";
 import { audit, notify } from "./audit";
 import { approverUserWhere, canConfirm, canReturn, loadApprover, stageChangeTargets, WAITING_FOR } from "./approval";
 import { AppErrorLite } from "./errors";
@@ -236,6 +236,7 @@ export async function performAction(documentId: string, request: ActionInput, ac
 
       // Thẩm quyền: Phụ trách liên quan / Quản lý phòng ban / Ban kiểm soát xác nhận giai đoạn của mình
       let byPreparer = false; // người lập xác nhận / trả về thay (chế độ người lập tự xác nhận)
+      const toBks = waitsToBks(doc.department.preparerConfirmMode, doc.status.code); // chế độ "3": người lập bấm Đã chuyển BKS
       if ((input.action === "advance" || input.action === "return") && !changeStage) {
         const approver = await loadApprover(tx, actor.id);
         const prep = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true } });
@@ -243,11 +244,12 @@ export async function performAction(documentId: string, request: ActionInput, ac
         const allowed = input.action === "advance" ? canConfirm : canReturn;
         byPreparer = allowed(approver, ad) && !allowed(approver, { ...ad, preparerConfirmMode: "0" });
         if (input.action === "advance" && !canConfirm(approver, ad)) {
-          throw new AppErrorLite(403, `Chỉ ${WAITING_FOR[doc.status.code] ?? "người có thẩm quyền"} được xác nhận giai đoạn này`);
+          throw new AppErrorLite(403, toBks ? `Chỉ người lập được bấm ${TO_BKS.label}` : `Chỉ ${WAITING_FOR[doc.status.code] ?? "người có thẩm quyền"} được xác nhận giai đoạn này`);
         }
         if (input.action === "return" && !canReturn(approver, ad)) throw new AppErrorLite(403, "Chỉ Ban kiểm soát được trả hồ sơ");
         // Mỗi người xác nhận đúng giai đoạn của mình; chỉ Quản trị viên được xác nhận vượt giai đoạn (vd nhập dữ liệu cũ)
-        if (input.action === "advance" && approver.role !== "ADMIN" && stageIndex(input.stage) !== stageIndex(doc.status.code) + 1) {
+        if (input.action === "advance" && toBks && input.stage !== STATUS.STAGE_BKS) throw new AppErrorLite(400, `Hồ sơ chờ ${TO_BKS.label}: chỉ chuyển sang Ban kiểm soát`);
+        if (input.action === "advance" && !toBks && approver.role !== "ADMIN" && stageIndex(input.stage) !== stageIndex(doc.status.code) + 1) {
           throw new AppErrorLite(400, "Chỉ xác nhận giai đoạn kế tiếp của hồ sơ");
         }
       }
@@ -279,6 +281,8 @@ export async function performAction(documentId: string, request: ActionInput, ac
           }
 
           newStatus = await statusByCode(tx, STATUS.STAGE_CHECK);
+          // Chế độ "3": dừng chờ người lập bấm Đã chuyển BKS (trong lúc chờ vẫn in lại / trình ký lại được), không qua PTLQ
+          const firstStep = doc.department.preparerConfirmMode === "3" ? TO_BKS.waiting : STAGES[0].label;
           Object.assign(docUpdate, {
             submissionCount: round,
             firstSubmittedAt: doc.firstSubmittedAt ?? at,
@@ -287,28 +291,15 @@ export async function performAction(documentId: string, request: ActionInput, ac
             currentStepId: null,
             currentHolderId: null,
             currentDepartmentId: doc.departmentId,
-            currentHolderNote: STAGES[0].label,
+            currentHolderNote: firstStep,
           });
-          summary = `${isResubmit ? "In ký lại" : "In phiếu"} - nộp trình lần ${round} → ${STAGES[0].label}`;
+          summary = `${isResubmit ? "In ký lại" : "In phiếu"} - nộp trình lần ${round} → ${firstStep}`;
           await addActivity(tx, {
             documentId: doc.id, type: isResubmit ? "RESUBMIT" : "SUBMIT", actorId: actor.id, departmentId: doc.departmentId,
-            handlerName: STAGES[0].label, statusId: newStatus.id, at,
+            handlerName: firstStep, statusId: newStatus.id, at,
             content: [summary, input.note].filter(Boolean).join(". "), meta: { stage: STATUS.STAGE_CHECK, round },
           });
-          // Chế độ phòng ban "3": in xong chuyển thẳng Ban kiểm soát, bỏ qua Phụ trách liên quan và Quản lý phòng ban
-          // (ghi là đổi trạng thái, không ghi mốc Đã kiểm tra / Đã phê duyệt vì không ai xác nhận các bước này)
-          if (doc.department.preparerConfirmMode === "3") {
-            newStatus = await statusByCode(tx, STATUS.STAGE_BKS);
-            const why = "cấu hình phòng ban: in xong chuyển thẳng Ban kiểm soát";
-            await addActivity(tx, {
-              documentId: doc.id, type: "STATUS_CHANGE", actorId: actor.id, departmentId: doc.departmentId,
-              handlerName: STAGES[2].label, statusId: newStatus.id, at,
-              content: `Chuyển thẳng ${STAGES[2].label} (${why})`, meta: { stage: STATUS.STAGE_BKS, round },
-            });
-            summary += ` → ${STAGES[2].label} (${why})`;
-            docUpdate.currentHolderNote = STAGES[2].label;
-            break;
-          }
+          if (doc.department.preparerConfirmMode === "3") break;
           // Bỏ qua bước Phụ trách liên quan, chuyển thẳng Quản lý phòng ban khi:
           // - người lập là Phụ trách liên quan (không cần ký ô Phụ trách liên quan), hoặc
           // - phòng ban (khối của người lập) không có ai giữ vai trò Phụ trách liên quan
@@ -330,6 +321,19 @@ export async function performAction(documentId: string, request: ActionInput, ac
         }
 
         case "advance": {
+          // Chế độ "3": người lập bấm Đã chuyển BKS -> Ban kiểm soát. Ghi là đổi trạng thái, không ghi mốc
+          // Đã kiểm tra / Đã phê duyệt của PTLQ, QLPB vì không ai xác nhận các bước này
+          if (toBks) {
+            newStatus = await statusByCode(tx, STATUS.STAGE_BKS);
+            summary = `${TO_BKS.done} (bỏ qua Phụ trách liên quan, Quản lý phòng ban)`;
+            await addActivity(tx, {
+              documentId: doc.id, type: "STATUS_CHANGE", actorId: actor.id, departmentId: doc.departmentId,
+              handlerName: STAGES[2].label, statusId: newStatus.id, at,
+              content: [summary, input.note].filter(Boolean).join(". "), meta: { stage: STATUS.STAGE_BKS, round: doc.submissionCount },
+            });
+            docUpdate.currentHolderNote = STAGES[2].label;
+            break;
+          }
           const cur = stageIndex(doc.status.code);
           const target = stageIndex(input.stage);
           if (target <= cur) throw new AppErrorLite(400, "Chỉ xác nhận được giai đoạn sau giai đoạn hiện tại");
@@ -481,7 +485,7 @@ export async function performAction(documentId: string, request: ActionInput, ac
         await addStatusHistory(tx, doc.id, doc.status, newStatus, actor.id, at, [summary, "note" in input ? input.note : null].filter(Boolean).join(". "));
         // Nhắc người có thẩm quyền ở giai đoạn mới: Phụ trách liên quan / Quản lý phòng ban / Ban kiểm soát
         const prep = await tx.user.findUnique({ where: { id: doc.preparerId }, select: { divisionId: true } });
-        const who = approverUserWhere({ statusCode: newStatus.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null });
+        const who = approverUserWhere({ statusCode: newStatus.code, departmentId: doc.departmentId, preparerDivisionId: prep?.divisionId ?? null, preparerConfirmMode: doc.department.preparerConfirmMode });
         if (who) {
           const users = await tx.user.findMany({ where: who, select: { id: true } });
           await notify(tx, {

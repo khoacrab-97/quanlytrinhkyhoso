@@ -1,7 +1,7 @@
 // Import / Export danh sách hồ sơ bằng Excel.
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
-import { PRIORITY_LABELS, projectLabel } from "@/lib/constants";
+import { PRIORITY_LABELS, projectLabel, shownStatus } from "@/lib/constants";
 import { createDocument } from "./documents";
 import { performAction, type Actor } from "./workflow";
 import type { Col } from "./exporters";
@@ -38,7 +38,7 @@ export function docToExportRow(d: ListRow) {
     contractor: d.contractor?.name ?? d.contractorText ?? "", department: d.department.name, preparer: d.preparer.fullName, submitter: d.submitter?.fullName ?? "",
     recipient: d.recipient ? [d.recipient.name, d.recipient.organization].filter(Boolean).join(" - ") : "",
     preparedDate: d.preparedDate, firstSubmittedAt: d.firstSubmittedAt, lastSubmittedAt: d.lastSubmittedAt,
-    approvedAt: d.approvedAt, completedAt: d.completedAt, status: d.status.name,
+    approvedAt: d.approvedAt, completedAt: d.completedAt, status: shownStatus(d.status, d.department.preparerConfirmMode).name,
     holder: d.currentHolder?.fullName ?? d.currentHolderNote ?? d.currentDepartment?.name ?? "",
     submissionCount: d.submissionCount, returnCount: d.returnCount, priority: PRIORITY_LABELS[d.priority], notes: d.notes ?? "",
     isSample: d.isSample ? "Có" : "",

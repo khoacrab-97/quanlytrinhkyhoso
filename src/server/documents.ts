@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { STATUS } from "@/lib/constants";
+import { shownStatus, STATUS } from "@/lib/constants";
 import { audit } from "./audit";
 import { AppErrorLite } from "./errors";
 import { reportOffCatalog } from "./offCatalog";
@@ -316,7 +316,7 @@ export const documentListInclude = {
   type: { select: { id: true, name: true } },
   project: { select: { id: true, code: true, name: true } },
   contractor: { select: { id: true, name: true } },
-  department: { select: { id: true, name: true } },
+  department: { select: { id: true, name: true, preparerConfirmMode: true } },
   preparer: { select: { id: true, fullName: true } },
   submitter: { select: { id: true, fullName: true } },
   recipient: { select: { id: true, name: true, organization: true } },
@@ -339,5 +339,5 @@ export async function listDocuments(user: CurrentUser, q: ListQuery) {
     prisma.document.count({ where }),
     prisma.document.findMany({ where, include: documentListInclude, orderBy, skip: (q.page - 1) * q.pageSize, take: q.pageSize }),
   ]);
-  return { total, page: q.page, pageSize: q.pageSize, rows };
+  return { total, page: q.page, pageSize: q.pageSize, rows: rows.map((r) => ({ ...r, status: shownStatus(r.status, r.department.preparerConfirmMode) })) };
 }
