@@ -21,9 +21,9 @@ type Row = {
 };
 
 const FILTER_KEYS = ["q", "projectId", "typeId", "statusId", "category", "departmentId", "preparerId", "contractorId", "from", "to", "dateField", "flag", "sample"] as const;
-const FLAG_LABELS: Record<string, string> = { returned: "Từng bị BKS trả", open: "Chưa xong (chưa TGĐ ký)" };
+const FLAG_LABELS: Record<string, string> = { returned: "Từng bị BKS trả", open: "Chưa xong (chưa Lãnh đạo ký)" };
 const CATEGORY_LABELS: Record<string, string> = {
-  DRAFT: "Đang soạn phiếu", "SUBMITTED,REVIEWING": "Đang trình", "RETURNED,REVISING": "BKS trả - chờ in ký lại", COMPLETED: "TGĐ đã ký",
+  DRAFT: "Đang soạn phiếu", "SUBMITTED,REVIEWING": "Đang trình", "RETURNED,REVISING": "BKS trả - chờ in ký lại", COMPLETED: "Lãnh đạo đã ký",
 };
 
 function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
@@ -149,7 +149,7 @@ function DocumentsInner() {
     { id: "preparer", header: "Người lập", size: 150, meta: { label: "Người lập" }, accessorFn: (r: Row) => r.preparer.fullName },
     { id: "preparedDate", header: "Ngày lập", size: 110, meta: { sortKey: "preparedDate", label: "Ngày lập" }, accessorFn: (r: Row) => fmtDate(r.preparedDate) },
     { id: "firstSubmittedAt", header: "Nộp lần đầu", size: 110, meta: { sortKey: "firstSubmittedAt", label: "Nộp lần đầu" }, accessorFn: (r: Row) => fmtDate(r.firstSubmittedAt) },
-    { id: "approvedAt", header: "TGĐ đã ký", size: 110, meta: { sortKey: "approvedAt", label: "TGĐ đã ký" }, accessorFn: (r: Row) => fmtDate(r.approvedAt) },
+    { id: "approvedAt", header: "Lãnh đạo đã ký", size: 110, meta: { sortKey: "approvedAt", label: "Lãnh đạo đã ký" }, accessorFn: (r: Row) => fmtDate(r.approvedAt) },
     { id: "status", header: "Giai đoạn / trạng thái", size: 190, meta: { label: "Giai đoạn / trạng thái" },
       cell: ({ row }: { row: { original: Row } }) => <StatusBadge status={row.original.status} /> },
     { id: "submissionCount", header: "Lần in nộp", size: 90, meta: { sortKey: "submissionCount", label: "Số lần in nộp" }, accessorFn: (r: Row) => r.submissionCount },
@@ -208,7 +208,7 @@ function DocumentsInner() {
             <Select value={params.preparerId ?? ""} onChange={(e) => setParams({ preparerId: e.target.value })} placeholder="Người lập" options={(lk?.users ?? []).map((u) => ({ value: u.id, label: u.fullName }))} />
             <Select value={params.contractorId ?? ""} onChange={(e) => setParams({ contractorId: e.target.value })} placeholder="CĐT / NCC / thầu phụ" options={opt(lk?.contractors)} />
             <Select value={params.flag ?? ""} onChange={(e) => setParams({ flag: e.target.value })} placeholder="Tình trạng đặc biệt" options={Object.entries(FLAG_LABELS).map(([value, label]) => ({ value, label }))} />
-            <Select value={params.dateField ?? "preparedDate"} onChange={(e) => setParams({ dateField: e.target.value })} options={[{ value: "preparedDate", label: "Lọc theo ngày lập" }, { value: "firstSubmittedAt", label: "Lọc theo ngày nộp lần đầu" }, { value: "approvedAt", label: "Lọc theo ngày TGĐ ký" }]} />
+            <Select value={params.dateField ?? "preparedDate"} onChange={(e) => setParams({ dateField: e.target.value })} options={[{ value: "preparedDate", label: "Lọc theo ngày lập" }, { value: "firstSubmittedAt", label: "Lọc theo ngày nộp lần đầu" }, { value: "approvedAt", label: "Lọc theo ngày Lãnh đạo ký" }]} />
             <input type="date" className="input" value={params.from ?? ""} onChange={(e) => setParams({ from: e.target.value })} title="Từ ngày" />
             <input type="date" className="input" value={params.to ?? ""} onChange={(e) => setParams({ to: e.target.value })} title="Đến ngày" />
             <Select value={params.sample ?? ""} onChange={(e) => setParams({ sample: e.target.value })} placeholder="Mẫu + chính thức" options={[{ value: "exclude", label: "Chỉ dữ liệu chính thức" }, { value: "only", label: "Chỉ dữ liệu mẫu" }]} />

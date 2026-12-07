@@ -17,8 +17,8 @@ const STATUSES: { code: string; name: string; category: StatusCategory; color: s
   { code: STATUS.STAGE_CHECK, name: "Trình Phụ trách liên quan", category: "SUBMITTED", color: "#3b82f6" },
   { code: STATUS.STAGE_MANAGER, name: "Quản lý phòng ban ký duyệt", category: "REVIEWING", color: "#6366f1" },
   { code: STATUS.STAGE_BKS, name: "Ban kiểm soát", category: "REVIEWING", color: "#8b5cf6" },
-  { code: STATUS.STAGE_CEO, name: "Chờ TGĐ ký", category: "REVIEWING", color: "#0ea5e9" },
-  { code: STATUS.CEO_SIGNED, name: "TGĐ đã ký", category: "COMPLETED", color: "#16a34a" },
+  { code: STATUS.STAGE_CEO, name: "Chờ Lãnh đạo ký", category: "REVIEWING", color: "#0ea5e9" },
+  { code: STATUS.CEO_SIGNED, name: "Lãnh đạo đã ký", category: "COMPLETED", color: "#16a34a" },
   { code: STATUS.BKS_RETURNED, name: "BKS trả về - chờ in ký lại", category: "RETURNED", color: "#ef4444" },
   { code: STATUS.CANCELLED, name: "Đã hủy", category: "CANCELLED", color: "#6b7280" },
 ];
@@ -40,7 +40,7 @@ const DEPARTMENTS = [
   ["KTOAN", "Phòng Kế toán"],
   ["VT", "Phòng Vật tư - Thiết bị"],
   ["HC", "Phòng Hành chính - Nhân sự"],
-  // Thành viên Ban kiểm soát (phòng ban mã BKS) xác nhận giai đoạn Ban kiểm soát và TGĐ đã ký
+  // Thành viên Ban kiểm soát (phòng ban mã BKS) xác nhận giai đoạn Ban kiểm soát và Lãnh đạo đã ký
   ["BKS", "Ban kiểm soát"],
   // Phòng ban riêng của tài khoản admin (khóa, không sửa/xóa được)
   ["ADMIN", "Admin"],
@@ -341,11 +341,8 @@ async function seedSample() {
         await addForm(doc, preparer, project, partnerName, returns, reasonText, new Date(t));
         continue;
       }
-      // Ban kiểm soát đã kiểm duyệt -> chờ TGĐ ký -> TGĐ đã ký
+      // Ban kiểm soát kiểm duyệt -> ghi nhận luôn Lãnh đạo đã ký
       await act({ action: "advance", stage: "STAGE_CEO" });
-      t += between(0.2, 2) * DAY;
-      if (t > now) break;
-      await act({ action: "advance", stage: "CEO_SIGNED" });
       done = true;
     }
   }

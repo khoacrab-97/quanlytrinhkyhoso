@@ -38,10 +38,10 @@ export async function buildReport(type: string, user: CurrentUser, f: Filters): 
               title: "Tổng hợp theo kỳ (theo ngày lập hồ sơ)",
               columns: [
                 { key: "period", label: "Kỳ", width: 14 }, { key: "total", label: "Tổng HS", format: "number" }, { key: "submitted", label: "Đã in nộp", format: "number" },
-                { key: "submissions", label: "Số lần in nộp", format: "number" }, { key: "completed", label: "TGĐ đã ký", format: "number" },
+                { key: "submissions", label: "Số lần in nộp", format: "number" }, { key: "completed", label: "Lãnh đạo đã ký", format: "number" },
                 { key: "notCompleted", label: "Chưa xong", format: "number" }, { key: "cancelled", label: "Đã hủy", format: "number" },
                 { key: "returnedDocs", label: "HS bị BKS trả", format: "number" }, { key: "totalReturns", label: "Số lần BKS trả", format: "number" },
-                { key: "completionRate", label: "Tỷ lệ TGĐ đã ký", format: "pct" },
+                { key: "completionRate", label: "Tỷ lệ Lãnh đạo đã ký", format: "pct" },
                 { key: "returnRate", label: "Tỷ lệ bị trả", format: "pct" },
               ],
               rows: [...data.rows, data.totals],
@@ -49,9 +49,9 @@ export async function buildReport(type: string, user: CurrentUser, f: Filters): 
             {
               title: "Tổng hợp theo công trình",
               columns: [
-                { key: "name", label: "Công trình", width: 40 }, { key: "total", label: "Tổng HS", format: "number" }, { key: "completed", label: "TGĐ đã ký", format: "number" },
+                { key: "name", label: "Công trình", width: 40 }, { key: "total", label: "Tổng HS", format: "number" }, { key: "completed", label: "Lãnh đạo đã ký", format: "number" },
                 { key: "notCompleted", label: "Chưa xong", format: "number" }, { key: "returnedDocs", label: "HS bị BKS trả", format: "number" },
-                { key: "totalReturns", label: "Số lần BKS trả", format: "number" }, { key: "completionRate", label: "Tỷ lệ TGĐ đã ký", format: "pct" },
+                { key: "totalReturns", label: "Số lần BKS trả", format: "number" }, { key: "completionRate", label: "Tỷ lệ Lãnh đạo đã ký", format: "pct" },
               ],
               rows: data.byProject,
             },
@@ -59,7 +59,7 @@ export async function buildReport(type: string, user: CurrentUser, f: Filters): 
               title: "Tổng hợp theo phòng ban trình ký",
               columns: [
                 { key: "name", label: "Phòng ban", width: 30 }, { key: "total", label: "Tổng HS", format: "number" }, { key: "pending", label: "Đang soạn", format: "number" },
-                { key: "inReview", label: "Đang trình", format: "number" }, { key: "returnedNow", label: "Chờ in ký lại", format: "number" }, { key: "completed", label: "TGĐ đã ký", format: "number" },
+                { key: "inReview", label: "Đang trình", format: "number" }, { key: "returnedNow", label: "Chờ in ký lại", format: "number" }, { key: "completed", label: "Lãnh đạo đã ký", format: "number" },
                 { key: "submissions", label: "Số lần in nộp", format: "number" }, { key: "totalReturns", label: "Số lần BKS trả", format: "number" }, { key: "returnRate", label: "Tỷ lệ bị trả", format: "pct" },
               ],
               rows: data.byDepartment,
@@ -72,8 +72,8 @@ export async function buildReport(type: string, user: CurrentUser, f: Filters): 
     case "time": {
       const data = await reportTime(user, f);
       const statCols = [
-        { key: "count", label: "Số HS", format: "number" as const }, { key: "approvedCount", label: "TGĐ đã ký", format: "number" as const },
-        { key: "avgDays", label: "Nộp → TGĐ ký TB (ngày)", format: "days" as const }, { key: "minDays", label: "Nhanh nhất", format: "days" as const },
+        { key: "count", label: "Số HS", format: "number" as const }, { key: "approvedCount", label: "Lãnh đạo đã ký", format: "number" as const },
+        { key: "avgDays", label: "Nộp → Lãnh đạo ký TB (ngày)", format: "days" as const }, { key: "minDays", label: "Nhanh nhất", format: "days" as const },
         { key: "maxDays", label: "Chậm nhất", format: "days" as const },
       ];
       return {

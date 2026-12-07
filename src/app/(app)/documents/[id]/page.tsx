@@ -42,7 +42,7 @@ function stageMarks(a: Any): Mark[] | null {
   if (a.type === "FORWARD" && a.status?.code === STATUS.STAGE_MANAGER) return [{ title: "Phụ trách liên quan", name: "Đã kiểm tra", color: green }];
   if (a.type === "FORWARD" && a.status?.code === STATUS.STAGE_BKS) return [{ title: "Quản lý phòng ban", name: "Đã phê duyệt", color: green }];
   if (a.type === "FORWARD" && a.status?.code === STATUS.STAGE_CEO) return [{ title: "Ban kiểm soát", name: "Đã kiểm duyệt", color: green }];
-  if (a.type === "APPROVE") return [{ title: "Tổng Giám Đốc", name: "Đã ký", color: green }];
+  if (a.type === "APPROVE") return [{ title: "Lãnh đạo", name: "Đã ký", color: green }];
   if (a.type === "RETURN") return [{ title: "Ban kiểm soát", name: "Trả về - chờ in ký lại", color: red }];
   return null;
 }
@@ -52,7 +52,7 @@ const PENDING_MARK: Record<string, Mark> = {
   [STATUS.STAGE_CHECK]: { title: "Phụ trách liên quan", name: "Đang chờ kiểm tra", color: MARK_COLOR.yellow },
   [STATUS.STAGE_MANAGER]: { title: "Quản lý phòng ban", name: "Đang chờ phê duyệt", color: MARK_COLOR.yellow },
   [STATUS.STAGE_BKS]: { title: "Ban kiểm soát", name: "Đang chờ kiểm duyệt", color: MARK_COLOR.yellow },
-  [STATUS.STAGE_CEO]: { title: "Tổng Giám Đốc", name: "Đang chờ ký", color: MARK_COLOR.yellow },
+  [STATUS.STAGE_CEO]: { title: "Lãnh đạo", name: "Đang chờ ký", color: MARK_COLOR.yellow },
 };
 
 function duration(a: string, b?: string | null) {
@@ -204,7 +204,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
     { title: "Phụ trách liên quan", stamp: stamps[STATUS.STAGE_MANAGER], done: { name: "Đã kiểm tra", color: green }, wait: STATUS.STAGE_CHECK },
     { title: "Quản lý phòng ban", stamp: stamps[STATUS.STAGE_BKS], done: { name: "Đã phê duyệt", color: green }, wait: STATUS.STAGE_MANAGER },
     { title: "Ban kiểm soát", stamp: stamps[STATUS.STAGE_CEO] ?? lastReturn, done: { name: "Đã kiểm duyệt", color: green }, wait: STATUS.STAGE_BKS },
-    { title: "Tổng Giám Đốc", stamp: stamps[STATUS.CEO_SIGNED], done: { name: "Đã ký", color: green }, wait: STATUS.STAGE_CEO },
+    { title: "Lãnh đạo", stamp: stamps[STATUS.CEO_SIGNED], done: { name: "Đã ký", color: green }, wait: STATUS.STAGE_CEO },
   ].map(({ done, wait, ...c }) => ({
     ...c,
     mark: c.title === "Ban kiểm soát" && lastReturn ? { name: "Trả về - chờ in ký lại", color: red }
@@ -322,7 +322,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
         <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
           <p><span className="text-slate-500">Số lần in nộp:</span> <b>{doc.submissionCount}</b></p>
           <p><span className="text-slate-500">Ban kiểm soát trả:</span> <b>{doc.returnCount}</b> lần · {totalErrors} lỗi</p>
-          <p><span className="text-slate-500">Nộp lần đầu → TGĐ ký:</span> <b>{doc.firstSubmittedAt ? duration(doc.firstSubmittedAt, doc.approvedAt) : "—"}</b>{!doc.approvedAt && doc.firstSubmittedAt ? " (tính đến nay)" : ""}</p>
+          <p><span className="text-slate-500">Nộp lần đầu → Lãnh đạo ký:</span> <b>{doc.firstSubmittedAt ? duration(doc.firstSubmittedAt, doc.approvedAt) : "—"}</b>{!doc.approvedAt && doc.firstSubmittedAt ? " (tính đến nay)" : ""}</p>
         </div>
       </Card>
 
@@ -424,7 +424,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
                           <td className="td">{s.submittedBy.fullName}</td>
                           <td className="td">
                             <Badge tone={s.result === "APPROVED" ? "green" : s.result === "RETURNED" ? "red" : s.result === "WITHDRAWN" ? "gray" : "blue"}>
-                              {{ APPROVED: "TGĐ đã ký", RETURNED: "BKS trả về", WITHDRAWN: "Thay bằng bản in lại", PENDING: "Đang trình" }[s.result as string]}
+                              {{ APPROVED: "Lãnh đạo đã ký", RETURNED: "BKS trả về", WITHDRAWN: "Thay bằng bản in lại", PENDING: "Đang trình" }[s.result as string]}
                             </Badge>
                             {s.resultAt && <span className="ml-1 text-xs text-slate-400">{fmtDate(s.resultAt)}</span>}
                           </td>
@@ -520,7 +520,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
             <Info label="Ngày lập">{fmtDate(doc.preparedDate)}</Info>
             <Info label="Nộp lần đầu">{fmtDateTime(doc.firstSubmittedAt)}</Info>
             <Info label="Nộp gần nhất">{fmtDateTime(doc.lastSubmittedAt)}</Info>
-            <Info label="TGĐ đã ký">{fmtDateTime(doc.approvedAt)}</Info>
+            <Info label="Lãnh đạo đã ký">{fmtDateTime(doc.approvedAt)}</Info>
             {doc.customFields && Object.entries(doc.customFields as Record<string, unknown>).map(([k, v]) => {
               const def = lkUsers?.customFields?.find((f: Any) => f.key === k);
               return <Info key={k} label={def?.label ?? k}>{typeof v === "number" ? v.toLocaleString("vi-VN") : typeof v === "boolean" ? (v ? "Có" : "Không") : String(v ?? "")}</Info>;

@@ -58,7 +58,7 @@ export const IMPORT_COLUMNS = [
   { key: "recipient", label: "Người nhận ký", required: false, hint: "Tên người nhận trong danh mục" },
   { key: "preparedDate", label: "Ngày lập", required: true, hint: "dd/mm/yyyy" },
   { key: "submittedDate", label: "Ngày nộp", required: false, hint: "dd/mm/yyyy - nếu có sẽ ghi nhận lần in nộp 1 (Trình Phụ trách liên quan)" },
-  { key: "approvedDate", label: "Ngày TGĐ ký", required: false, hint: "dd/mm/yyyy - nếu có sẽ ghi nhận giai đoạn TGĐ đã ký" },
+  { key: "approvedDate", label: "Ngày Lãnh đạo ký", required: false, hint: "dd/mm/yyyy - nếu có sẽ ghi nhận giai đoạn Lãnh đạo đã ký" },
   { key: "notes", label: "Ghi chú", required: false, hint: "" },
 ] as const;
 
@@ -120,7 +120,8 @@ export async function importDocuments(buf: ArrayBuffer, actor: Actor, commit: bo
   const header = (ws.getRow(1).values as ExcelJS.CellValue[]).map((v) => String(cellText(v) ?? "").replace("*", "").trim().toLowerCase());
   const colIdx: Record<string, number> = {};
   for (const c of IMPORT_COLUMNS) {
-    const i = header.indexOf(c.label.toLowerCase());
+    // File mẫu cũ ghi cột ngày ký theo tên bước cũ (Tổng Giám Đốc), vẫn nhận
+    const i = [c.label, ...(c.key === "approvedDate" ? ["Ngày TGĐ ký"] : [])].map((l) => header.indexOf(l.toLowerCase())).find((x) => x > 0) ?? -1;
     if (i > 0) colIdx[c.key] = i;
   }
   const missing = IMPORT_COLUMNS.filter((c) => c.required && !colIdx[c.key]).map((c) => c.label);

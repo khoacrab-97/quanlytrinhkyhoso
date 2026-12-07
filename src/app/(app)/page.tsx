@@ -45,27 +45,27 @@ export default function DashboardPage() {
             <KpiCard label="Tổng số hồ sơ" value={fmtNum(k.total)} sub={`${fmtNum(k.submitted)} đã in nộp`} icon={<FileStack className="h-4 w-4" />} tone="blue" hint={data.formulas.total} onClick={() => go({})} />
             <KpiCard label="Số lần in nộp" value={fmtNum(k.submissions)} sub={`gồm ${fmtNum(k.resubmissions)} lần in ký lại`} icon={<Printer className="h-4 w-4" />} tone="violet" hint={data.formulas.submissions} />
             <KpiCard label="Đang trình" value={fmtNum(k.inReview)} sub="Phụ trách liên quan / QL phòng ban / BKS" icon={<FileSignature className="h-4 w-4" />} tone="blue" hint={data.formulas.inReview} onClick={() => go({ category: "SUBMITTED,REVIEWING" })} />
-            <KpiCard label="TGĐ đã ký" value={fmtNum(k.completed)} sub={`Tỷ lệ ${k.completionRate}%`} icon={<CheckCircle2 className="h-4 w-4" />} tone="green" hint={data.formulas.completed} onClick={() => go({ category: "COMPLETED" })} />
+            <KpiCard label="Lãnh đạo đã ký" value={fmtNum(k.completed)} sub={`Tỷ lệ ${k.completionRate}%`} icon={<CheckCircle2 className="h-4 w-4" />} tone="green" hint={data.formulas.completed} onClick={() => go({ category: "COMPLETED" })} />
             <KpiCard label="BKS trả - chờ in ký lại" value={fmtNum(k.returnedNow)} sub={`${fmtNum(k.returnedDocs)} HS từng bị trả · ${fmtNum(k.totalReturns)} lần`} icon={<Undo2 className="h-4 w-4" />} tone="red" hint={data.formulas.returnedNow} onClick={() => go({ category: "RETURNED,REVISING" })} />
             <KpiCard label="Đang soạn phiếu" value={fmtNum(k.pending)} sub="Chưa in" icon={<Hourglass className="h-4 w-4" />} tone="orange" hint={data.formulas.pending} onClick={() => go({ category: "DRAFT" })} />
             <KpiCard label="Tỷ lệ bị BKS trả" value={`${k.returnRate}%`} sub="HS bị trả ≥1 lần / HS đã nộp" icon={<Percent className="h-4 w-4" />} tone="red" hint={data.formulas.returnRate} />
-            <KpiCard label="Nộp → TGĐ ký (TB)" value={k.avgProcessingDays !== null ? `${k.avgProcessingDays} ngày` : "—"} sub={`${fmtNum(k.cancelled)} hồ sơ đã hủy`} icon={<Timer className="h-4 w-4" />} tone="teal" hint={data.formulas.processingDays} />
+            <KpiCard label="Nộp → Lãnh đạo ký (TB)" value={k.avgProcessingDays !== null ? `${k.avgProcessingDays} ngày` : "—"} sub={`${fmtNum(k.cancelled)} hồ sơ đã hủy`} icon={<Timer className="h-4 w-4" />} tone="teal" hint={data.formulas.processingDays} />
           </div>
 
           <div className="mt-4 grid gap-4 xl:grid-cols-3">
-            <Card title="Số lượng hồ sơ trình ký theo tháng" subtitle="Hồ sơ lập mới, in nộp lần đầu, tổng lần in nộp (gồm in ký lại) và TGĐ đã ký" className="xl:col-span-2">
+            <Card title="Số lượng hồ sơ trình ký theo tháng" subtitle="Hồ sơ lập mới, in nộp lần đầu, tổng lần in nộp (gồm in ký lại) và Lãnh đạo đã ký" className="xl:col-span-2">
               <ComboBox data={data.monthly} x="label" series={[
                 { key: "created", label: "Lập mới", color: "#94a3b8" },
                 { key: "firstSubmitted", label: "Nộp lần đầu", color: "#2f6aa8" },
                 { key: "submissions", label: "Tổng lần in nộp", type: "line", color: "#f59e0b" },
-                { key: "approved", label: "TGĐ đã ký", type: "line", color: "#16a34a" },
+                { key: "approved", label: "Lãnh đạo đã ký", type: "line", color: "#16a34a" },
               ]} />
             </Card>
             <Card title="Tỷ lệ hồ sơ theo trạng thái"><PieBox data={data.byStatus} /></Card>
             <Card title="Hồ sơ theo phòng ban trình ký" className="xl:col-span-3" bodyClass="p-0">
               <div className="scroll-thin overflow-x-auto">
                 <table className="w-full min-w-[820px]">
-                  <thead><tr><th className="th">Phòng ban</th><th className="th text-right">Tổng HS</th><th className="th text-right">Đang soạn</th><th className="th text-right">Đang trình</th><th className="th text-right">Chờ in ký lại</th><th className="th text-right">TGĐ đã ký</th><th className="th text-right">Lần in nộp</th><th className="th text-right">Lần BKS trả</th><th className="th text-right">Tỷ lệ bị trả</th></tr></thead>
+                  <thead><tr><th className="th">Phòng ban</th><th className="th text-right">Tổng HS</th><th className="th text-right">Đang soạn</th><th className="th text-right">Đang trình</th><th className="th text-right">Chờ in ký lại</th><th className="th text-right">Lãnh đạo đã ký</th><th className="th text-right">Lần in nộp</th><th className="th text-right">Lần BKS trả</th><th className="th text-right">Tỷ lệ bị trả</th></tr></thead>
                   <tbody>
                     {data.byDepartment.map((d) => (
                       <tr key={d.name} className="hover:bg-slate-50">
@@ -80,14 +80,14 @@ export default function DashboardPage() {
             </Card>
             <Card title="Hồ sơ theo loại hồ sơ" className="xl:col-span-2">
               <BarBox data={data.byType} x="name" horizontal height={Math.max(220, data.byType.length * 34)} series={[
-                { key: "completed", label: "TGĐ đã ký", color: "#16a34a", stack: "a" },
+                { key: "completed", label: "Lãnh đạo đã ký", color: "#16a34a", stack: "a" },
                 { key: "total", label: "Tổng", color: "#2f6aa8" },
                 { key: "returned", label: "Từng bị BKS trả", color: "#ef4444" },
               ]} />
             </Card>
             <Card title="Hồ sơ theo công trình">
               <BarBox data={data.byProject} x="code" series={[
-                { key: "completed", label: "TGĐ đã ký", color: "#16a34a", stack: "s" },
+                { key: "completed", label: "Lãnh đạo đã ký", color: "#16a34a", stack: "s" },
                 { key: "inProgress", label: "Đang xử lý", color: "#2f6aa8", stack: "s" },
                 { key: "returns", label: "Lần BKS trả", color: "#ef4444" },
               ]} />
@@ -98,7 +98,7 @@ export default function DashboardPage() {
             <Card title="Các nhóm lỗi phổ biến" subtitle="Số lỗi ghi nhận theo nhóm">
               <BarBox data={data.errorGroups} x="name" horizontal height={240} series={[{ key: "value", label: "Số lỗi", color: "#8b5cf6" }]} />
             </Card>
-            <Card title="Thời gian nộp → TGĐ ký trung bình (ngày)" subtitle="Theo tháng TGĐ ký">
+            <Card title="Thời gian nộp → Lãnh đạo ký trung bình (ngày)" subtitle="Theo tháng Lãnh đạo ký">
               <LineBox data={data.processingMonthly} x="label" series={[{ key: "avgDays", label: "Ngày TB", color: "#14b8a6" }]} />
             </Card>
           </div>

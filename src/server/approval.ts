@@ -3,17 +3,17 @@
 //  - Trình Phụ trách liên quan  -> Phụ trách liên quan cùng phòng ban (cùng khối với người lập) xác nhận "Đã kiểm tra"
 //  - Quản lý phòng ban ký duyệt -> Quản lý phòng ban của phòng ban trình ký "Phê duyệt"
 //  - Ban kiểm soát              -> Thành viên Ban kiểm soát "Kiểm duyệt" hoặc "Trả về" (kèm nhóm lỗi)
-//  - Chờ TGĐ ký                 -> Thành viên Ban kiểm soát xác nhận "TGĐ đã ký"
+//  - Chờ Lãnh đạo ký                 -> Thành viên Ban kiểm soát xác nhận "Lãnh đạo đã ký"
 //  Thành viên Ban kiểm soát = người dùng thuộc phòng ban có mã BKS.
 //  Quản trị viên được xác nhận thay khi cần.
 //  Chế độ "Người lập tự xác nhận", chọn riêng cho từng phòng ban trình ký (Quản trị → Cấu hình),
 //  người có thẩm quyền vẫn xác nhận được như cũ:
 //  - "1": người lập bấm xác nhận thay ở 2 giai đoạn Phụ trách liên quan và Quản lý phòng ban
-//  - "2": người lập bấm xác nhận thay ở tất cả các giai đoạn, gồm Ban kiểm soát (kiểm duyệt / trả về kèm nội dung) và TGĐ đã ký
+//  - "2": người lập bấm xác nhận thay ở tất cả các giai đoạn, gồm Ban kiểm soát (kiểm duyệt / trả về kèm nội dung) và Lãnh đạo đã ký
 //  - "3": in xong chỉ người lập bấm "Đã chuyển BKS" (bỏ qua Phụ trách liên quan, Quản lý phòng ban)
 //  Đổi trạng thái (không bắt buộc lý do):
 //  - Người tạo hồ sơ (người lập / người tạo hộ): chỉ lùi bước trước khi tới Ban kiểm soát (QLPB ký duyệt -> Trình PTLQ)
-//  - Ban kiểm soát: đổi trong phạm vi "BKS đã kiểm duyệt" (Chờ TGĐ ký) và "TGĐ đã ký"
+//  - Ban kiểm soát: đổi trong phạm vi "BKS đã kiểm duyệt" (Chờ Lãnh đạo ký) và "Lãnh đạo đã ký"
 // =============================================================
 import type { Prisma } from "@prisma/client";
 import { STATUS, TO_BKS, waitsToBks } from "@/lib/constants";
@@ -60,7 +60,7 @@ export const WAITING_FOR: Record<string, string> = {
   [STATUS.STAGE_CHECK]: "Phụ trách liên quan",
   [STATUS.STAGE_MANAGER]: "Quản lý phòng ban",
   [STATUS.STAGE_BKS]: "Ban kiểm soát",
-  [STATUS.STAGE_CEO]: "Ban kiểm soát (xác nhận Tổng Giám Đốc đã ký)",
+  [STATUS.STAGE_CEO]: "Ban kiểm soát (xác nhận Lãnh đạo đã ký)",
 };
 
 export function canConfirm(a: Approver, d: ApprovalDoc) {

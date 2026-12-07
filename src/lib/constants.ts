@@ -4,8 +4,8 @@ export const STATUS = {
   STAGE_CHECK: "STAGE_CHECK", // GĐ1: Trình Phụ trách liên quan (đã in, đã nộp)
   STAGE_MANAGER: "STAGE_MANAGER", // GĐ2: Quản lý phòng ban ký duyệt
   STAGE_BKS: "STAGE_BKS", // GĐ3: Ban kiểm soát
-  STAGE_CEO: "STAGE_CEO", // GĐ4: BKS đã kiểm duyệt, chờ TGĐ ký
-  CEO_SIGNED: "CEO_SIGNED", // GĐ5: TGĐ đã ký (kết thúc)
+  STAGE_CEO: "STAGE_CEO", // GĐ4: BKS đã kiểm duyệt, chờ Lãnh đạo ký
+  CEO_SIGNED: "CEO_SIGNED", // GĐ5: Lãnh đạo đã ký (kết thúc)
   BKS_RETURNED: "BKS_RETURNED", // Ban kiểm soát trả về - phải in ký lại, quay về GĐ1
   CANCELLED: "CANCELLED", // Đã hủy
 } as const;
@@ -23,8 +23,8 @@ export const STAGES = [
   { code: STATUS.STAGE_CHECK, label: "Trình Phụ trách liên quan", done: "Đã nộp (in phiếu)" },
   { code: STATUS.STAGE_MANAGER, label: "Quản lý phòng ban ký duyệt", done: "Phụ trách liên quan - Đã kiểm tra" },
   { code: STATUS.STAGE_BKS, label: "Ban kiểm soát", done: "Quản lý phòng ban - Đã phê duyệt" },
-  { code: STATUS.STAGE_CEO, label: "Chờ TGĐ ký", done: "Ban kiểm soát - Đã kiểm duyệt" },
-  { code: STATUS.CEO_SIGNED, label: "TGĐ đã ký", done: "Tổng Giám Đốc - Đã ký" },
+  { code: STATUS.STAGE_CEO, label: "Chờ Lãnh đạo ký", done: "Ban kiểm soát - Đã kiểm duyệt" },
+  { code: STATUS.CEO_SIGNED, label: "Lãnh đạo đã ký", done: "Lãnh đạo - Đã ký" },
 ] as const;
 /** Danh mục được ủy quyền THÊM MỚI cho người dùng (trang Danh mục); các danh mục khác thuộc Quản trị hệ thống */
 export const DELEGABLE_CATALOGS = {
@@ -41,7 +41,7 @@ export const STAGE_CONFIRM_LABEL: Record<string, string> = {
   [STATUS.STAGE_CHECK]: "Xác nhận đã kiểm tra",
   [STATUS.STAGE_MANAGER]: "Phê duyệt",
   [STATUS.STAGE_BKS]: "Kiểm duyệt",
-  [STATUS.STAGE_CEO]: "Xác nhận TGĐ đã ký",
+  [STATUS.STAGE_CEO]: "Xác nhận Lãnh đạo đã ký",
 };
 export type StageCode = (typeof STAGES)[number]["code"];
 export const stageIndex = (code: string | null | undefined) => STAGES.findIndex((s) => s.code === code);
@@ -49,11 +49,11 @@ export const stageIndex = (code: string | null | undefined) => STAGES.findIndex(
 export const CATEGORY_LABELS: Record<string, string> = {
   DRAFT: "Đang soạn phiếu",
   SUBMITTED: "Đã nộp - Phụ trách liên quan",
-  REVIEWING: "Đang ký duyệt (QL phòng ban / BKS / chờ TGĐ ký)",
+  REVIEWING: "Đang ký duyệt (QL phòng ban / BKS / chờ Lãnh đạo ký)",
   RETURNED: "BKS trả về - chờ in ký lại",
   REVISING: "Đang chỉnh sửa",
   APPROVED: "Đã ký duyệt",
-  COMPLETED: "TGĐ đã ký",
+  COMPLETED: "Lãnh đạo đã ký",
   CANCELLED: "Đã hủy",
 };
 
@@ -78,7 +78,7 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   RETURN: "Ban kiểm soát trả về",
   START_REVISION: "Bắt đầu chỉnh sửa",
   FINISH_REVISION: "Hoàn thành chỉnh sửa",
-  APPROVE: "TGĐ đã ký",
+  APPROVE: "Lãnh đạo đã ký",
   COMPLETE: "Hoàn thành quy trình",
   CANCEL: "Hủy hồ sơ",
   STATUS_CHANGE: "Đổi trạng thái",
@@ -98,7 +98,7 @@ export function projectLabel(d: { project?: { code: string; name: string } | nul
 export const PREPARER_CONFIRM_MODES = {
   "0": "Người có thẩm quyền tự bấm xác nhận (PTLQ, QLPB, Ban kiểm soát)",
   "1": "Người lập xác nhận thay PTLQ / QLPB",
-  "2": "Người lập xác nhận tất cả các bước (PTLQ, QLPB, Ban kiểm soát kiểm duyệt / trả về, TGĐ đã ký)",
+  "2": "Người lập xác nhận tất cả các bước (PTLQ, QLPB, Ban kiểm soát kiểm duyệt / trả về, Lãnh đạo đã ký)",
   "3": "In xong người lập bấm Đã chuyển BKS (bỏ qua PTLQ, QLPB)",
 } as const;
 /** Chế độ "3": in xong hồ sơ dừng ở giai đoạn đầu (vẫn in lại / trình ký lại được), người lập bấm "Đã chuyển BKS" thì tới Ban kiểm soát */

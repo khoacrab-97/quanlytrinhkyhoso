@@ -91,7 +91,7 @@ export default function LoginPage() {
             <li>• Báo cáo, phân tích lỗi và hiệu suất xuất Excel/PDF</li>
           </ul>
         </div>
-        <p className="relative text-xs text-slate-500">Phụ trách liên quan · Quản lý phòng ban · Ban kiểm soát · Tổng Giám Đốc</p>
+        <p className="relative text-xs text-slate-500">Phụ trách liên quan · Quản lý phòng ban · Ban kiểm soát · Lãnh đạo</p>
       </div>
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">

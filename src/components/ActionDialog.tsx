@@ -11,7 +11,7 @@ export const ACTION_META: Record<string, { label: string; variant: "primary" | "
   return: { label: "Trả về", variant: "danger", desc: "Ban kiểm soát trả hồ sơ: chọn nhóm lỗi và nhập nội dung lỗi. Người lập sẽ sửa, Trình ký lại và in ký lại; hồ sơ quay về giai đoạn đầu." },
   cancel: { label: "Hủy hồ sơ", variant: "danger", desc: "Hủy hồ sơ. Lịch sử vẫn được giữ nguyên." },
   change_status: { label: "Đổi trạng thái", variant: "secondary", desc: "Đổi trạng thái ngoài luồng chuẩn (chỉ Quản lý/Quản trị). Bắt buộc ghi lý do." },
-  change_stage: { label: "Đổi trạng thái", variant: "secondary", desc: "Người tạo hồ sơ lùi bước khi hồ sơ chưa tới Ban kiểm soát (tiến thì bấm xác nhận như bình thường). Ban kiểm soát đổi trong phạm vi BKS đã kiểm duyệt và TGĐ đã ký. Không bắt buộc ghi lý do." },
+  change_stage: { label: "Đổi trạng thái", variant: "secondary", desc: "Người tạo hồ sơ lùi bước khi hồ sơ chưa tới Ban kiểm soát (tiến thì bấm xác nhận như bình thường). Ban kiểm soát đổi trong phạm vi BKS đã kiểm duyệt và Lãnh đạo đã ký. Không bắt buộc ghi lý do." },
   note: { label: "Thêm ghi chú", variant: "secondary", desc: "Ghi chú vào lịch sử của hồ sơ." },
   step_back: { label: "Hoàn lùi bước", variant: "warning", desc: "Quản trị viên đưa hồ sơ về giai đoạn trình ký trước đó (vd xác nhận nhầm). Hồ sơ BKS trả về thì quay lại Ban kiểm soát và bỏ lần trả đó. Bắt buộc ghi lý do, lưu vào lịch sử hồ sơ." },
 };
@@ -22,8 +22,8 @@ const STEP_BACK_TO: Record<string, string> = { STAGE_MANAGER: "STAGE_CHECK", STA
 /** Trạng thái đích của Đổi trạng thái theo giai đoạn */
 const STAGE_CHANGE_LABEL: Record<string, string> = {
   STAGE_CHECK: "Lùi về Trình Phụ trách liên quan",
-  STAGE_CEO: "Ban kiểm soát đã kiểm duyệt (chờ TGĐ ký)",
-  CEO_SIGNED: "TGĐ đã ký",
+  STAGE_CEO: "Ban kiểm soát đã kiểm duyệt (chờ Lãnh đạo ký)",
+  CEO_SIGNED: "Lãnh đạo đã ký",
 };
 
 export type ActionDoc = { id: string; code?: string; title?: string; status: { code: string; name?: string } };
@@ -84,6 +84,8 @@ export function ActionDialog({ action, doc, targets = [], toBks = false, onClose
         {action === "advance" && next && (
           <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm md:col-span-2">
             Ghi nhận: <b>{next.done}</b>
+            {/* Ban kiểm soát kiểm duyệt thì ghi nhận luôn Lãnh đạo đã ký */}
+            {doc.status.code === STATUS.STAGE_BKS && <>, <b>{STAGES[STAGES.length - 1].done}</b></>}
           </p>
         )}
 

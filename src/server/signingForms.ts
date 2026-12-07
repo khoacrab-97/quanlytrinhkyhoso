@@ -174,12 +174,12 @@ export async function formState(user: CurrentUser, form: Awaited<ReturnType<type
     // Ban kiểm soát đã trả về thì không in lại bản cũ: bắt buộc In ký lại (phiếu mới, có lý do)
     // In lại phiếu mới nhất khi hồ sơ chưa chuyển sang Ban kiểm soát (đang chờ Phụ trách liên quan / Quản lý phòng ban)
     canReprint: handle && form.status === "PRINTED" && latest?.id === form.id && !returned && !closed && !atBks,
-    // Đang ở Ban kiểm soát hoặc chờ TGĐ ký: người lập chưa được trình ký lại (chỉ khi BKS trả về)
+    // Đang ở Ban kiểm soát hoặc chờ Lãnh đạo ký: người lập chưa được trình ký lại (chỉ khi BKS trả về)
     canResubmit: handle && form.status === "PRINTED" && latest?.id === form.id && !closed && !atBks,
     nextResubmitNo: form.document.submissionCount,
     isLatest: latest?.id === form.id,
     bksReturned: returned,
-    /** Đang ở Ban kiểm soát hoặc chờ TGĐ ký */
+    /** Đang ở Ban kiểm soát hoặc chờ Lãnh đạo ký */
     atBks,
   };
 }

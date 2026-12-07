@@ -48,7 +48,7 @@ export default function TrackingPage() {
     <div>
       <PageHeader
         title="Theo dõi trình ký"
-        subtitle="Mỗi giai đoạn do người có thẩm quyền xác nhận: Phụ trách liên quan kiểm tra → Quản lý phòng ban phê duyệt → Ban kiểm soát kiểm duyệt hoặc trả về → Ban kiểm soát xác nhận TGĐ đã ký. Mỗi mốc ghi thời điểm bấm xác nhận."
+        subtitle="Mỗi giai đoạn do người có thẩm quyền xác nhận: Phụ trách liên quan kiểm tra → Quản lý phòng ban phê duyệt → Ban kiểm soát kiểm duyệt (ghi nhận luôn Lãnh đạo đã ký) hoặc trả về. Mỗi mốc ghi thời điểm bấm xác nhận."
         actions={
           <label className="flex items-center gap-2 text-sm text-slate-600">
             <input type="checkbox" checked={!!f.mine} onChange={(e) => set("mine", e.target.checked ? "1" : "")} /> Chỉ hồ sơ tôi lập
@@ -81,7 +81,7 @@ export default function TrackingPage() {
       </Card>
 
       <Card bodyClass="pt-2">
-        <Tabs value={view} onChange={(v) => { setView(v); setPage(1); }} tabs={[{ value: "pending", label: "Chờ tôi xác nhận", count: data?.pendingCount }, { value: "open", label: "Đang trình" }, { value: "done", label: "TGĐ đã ký" }, { value: "all", label: "Tất cả" }]} />
+        <Tabs value={view} onChange={(v) => { setView(v); setPage(1); }} tabs={[{ value: "pending", label: "Chờ tôi xác nhận", count: data?.pendingCount }, { value: "open", label: "Đang trình" }, { value: "done", label: "Lãnh đạo đã ký" }, { value: "all", label: "Tất cả" }]} />
         {!data ? <Spinner /> : (
           <div className="scroll-thin overflow-x-auto">
             <table className="w-full min-w-[1180px]">

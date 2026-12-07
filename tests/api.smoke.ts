@@ -106,7 +106,7 @@ async function check(name: string, fn: () => Promise<void>) {
     for (const id of [u.id, u2.id]) assert.equal((await admin(`/api/users/${id}`, { method: "DELETE" })).status, 200);
   });
 
-  // Luồng đầy đủ qua API: phiếu -> in -> Phụ trách liên quan > QL phòng ban > BKS trả -> in ký lại -> ... -> TGĐ đã ký
+  // Luồng đầy đủ qua API: phiếu -> in -> Phụ trách liên quan > QL phòng ban > BKS trả -> in ký lại -> ... -> Lãnh đạo đã ký
   await check("Luồng 4 giai đoạn qua API", async () => {
     const lk = await (await admin("/api/lookups")).json();
     const content = { docTitle: "Smoke test hồ sơ", projectName: "", partnerName: "", submitDate: new Date().toISOString().slice(0, 10), departmentName: "", otherContent: "", preparerName: "", relatedPersonName: "", managerName: "" };
@@ -134,7 +134,7 @@ async function check(name: string, fn: () => Promise<void>) {
     assert.equal((await admin(`/api/signing-forms/${re.id}/print`, { method: "POST" })).status, 200);
     let d = (await (await admin(`/api/documents/${docId}`)).json()).doc;
     assert.equal(d.status.code, "STAGE_CHECK");
-    // BKS đã kiểm duyệt -> chờ TGĐ ký (không trả về được nữa) -> TGĐ đã ký là bước riêng
+    // BKS đã kiểm duyệt -> chờ Lãnh đạo ký (không trả về được nữa) -> Lãnh đạo đã ký là bước riêng
     await act({ action: "advance", stage: "STAGE_CEO" });
     d = (await (await admin(`/api/documents/${docId}`)).json()).doc;
     assert.equal(d.status.code, "STAGE_CEO");

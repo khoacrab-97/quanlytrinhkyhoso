@@ -1,5 +1,5 @@
 // Kiểm thử luồng 4 giai đoạn trực tiếp trên CSDL (cần DB đã migrate + seed).
-//   In phiếu -> Trình Phụ trách liên quan > Quản lý phòng ban ký duyệt > Ban kiểm soát > TGĐ đã ký
+//   In phiếu -> Trình Phụ trách liên quan > Quản lý phòng ban ký duyệt > Ban kiểm soát > Lãnh đạo đã ký
 //   Ban kiểm soát trả về -> phải in ký lại, quay về giai đoạn đầu.
 // Chạy: npm test
 import { after, before, describe, test } from "node:test";
@@ -125,13 +125,13 @@ describe("Luồng 4 giai đoạn, Ban kiểm soát trả nhiều lần", () => {
     assert.deepEqual((round2.filter(Boolean) as string[]).sort((a, b) => order.indexOf(a) - order.indexOf(b)), order);
   });
 
-  test("BKS trả lần 2, in ký lại lần 3, BKS kiểm duyệt, chờ TGĐ ký, TGĐ đã ký", async () => {
+  test("BKS trả lần 2, in ký lại lần 3, BKS kiểm duyệt, chờ Lãnh đạo ký, Lãnh đạo đã ký", async () => {
     const cat = await prisma.errorCategory.findFirstOrThrow({ where: { code: "KH" } });
     await performAction(docId, { action: "return", at: day(3), errors: [{ categoryId: cat.id, customReason: "CĐT thay đổi yêu cầu" }] }, actor);
     await performAction(docId, { action: "submit", at: day(2) }, actor);
     await performAction(docId, { action: "advance", stage: "STAGE_CEO", at: day(1.5) }, actor);
     const w = await load();
-    assert.equal(w.status.code, "STAGE_CEO", "BKS đã kiểm duyệt -> chờ TGĐ ký");
+    assert.equal(w.status.code, "STAGE_CEO", "BKS đã kiểm duyệt -> chờ Lãnh đạo ký");
     assert.equal(w.approvedAt, null, "chưa ký thì chưa hoàn thành");
     await performAction(docId, { action: "advance", stage: "CEO_SIGNED", at: day(1) }, actor);
     const d = await load();
@@ -164,7 +164,7 @@ describe("Luồng 4 giai đoạn, Ban kiểm soát trả nhiều lần", () => {
     assert.equal(k.completionRate, 100);
   });
 
-  test("Quản trị viên hoàn lùi bước: từ TGĐ đã ký lùi dần về đầu; BKS trả về lùi lại Ban kiểm soát", async () => {
+  test("Quản trị viên hoàn lùi bước: từ Lãnh đạo đã ký lùi dần về đầu; BKS trả về lùi lại Ban kiểm soát", async () => {
     const back = (a: Actor = actor) => performAction(docId, { action: "step_back", note: "Xác nhận nhầm" }, a);
     const code = async () => (await load()).status.code;
     await assert.rejects(() => back({ ...actor, role: "MANAGER" }), /Chỉ Quản trị viên/);

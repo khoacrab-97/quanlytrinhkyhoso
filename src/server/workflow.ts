@@ -58,7 +58,7 @@ export const actionSchema = z.discriminatedUnion("action", [
     note: z.string().min(1, "Nhập lý do đổi trạng thái").max(2000),
   }),
   z.object({ action: z.literal("note"), at: optDate, note: z.string().min(1).max(4000) }),
-  /** Đổi trạng thái theo giai đoạn (người tạo lùi bước trước Ban kiểm soát; Ban kiểm soát trong phạm vi BKS đã kiểm duyệt / TGĐ đã ký), không bắt buộc lý do */
+  /** Đổi trạng thái theo giai đoạn (người tạo lùi bước trước Ban kiểm soát; Ban kiểm soát trong phạm vi BKS đã kiểm duyệt / Lãnh đạo đã ký), không bắt buộc lý do */
   z.object({
     action: z.literal("change_stage"),
     stage: z.enum([STATUS.STAGE_CHECK, STATUS.STAGE_CEO, STATUS.CEO_SIGNED], { error: "Chọn trạng thái mới" }),
@@ -220,7 +220,7 @@ export async function performAction(documentId: string, request: ActionInput, ac
       }
 
       const replacing = input.action === "submit" && !!input.withdrawPending && ["SUBMITTED", "REVIEWING"].includes(doc.status.category);
-      // Đang ở Ban kiểm soát / chờ TGĐ ký: không được rút về để trình lại
+      // Đang ở Ban kiểm soát / chờ Lãnh đạo ký: không được rút về để trình lại
       if (replacing && NO_WITHDRAW_STAGES.includes(doc.status.code) && actor.role !== "ADMIN") {
         throw new AppErrorLite(409, noWithdrawMessage(doc.status.name));
       }
@@ -252,6 +252,10 @@ export async function performAction(documentId: string, request: ActionInput, ac
         if (input.action === "advance" && !toBks && approver.role !== "ADMIN" && stageIndex(input.stage) !== stageIndex(doc.status.code) + 1) {
           throw new AppErrorLite(400, "Chỉ xác nhận giai đoạn kế tiếp của hồ sơ");
         }
+      }
+      // Ban kiểm soát kiểm duyệt thì ghi nhận luôn Lãnh đạo đã ký (không còn bước xác nhận Lãnh đạo ký riêng)
+      if (input.action === "advance" && !changeStage && doc.status.code === STATUS.STAGE_BKS && input.stage === STATUS.STAGE_CEO) {
+        input = { ...input, stage: STATUS.CEO_SIGNED };
       }
 
       const at = resolveAt(input.at, doc.preparedDate);
@@ -347,8 +351,8 @@ export async function performAction(documentId: string, request: ActionInput, ac
               meta: { stage: STAGES[i].code, round: doc.submissionCount },
             });
             newStatus = st;
-            const news = STAGES[i].code === STATUS.STAGE_CEO ? "Ban kiểm soát đã kiểm duyệt hồ sơ" : STAGES[i].code === STATUS.CEO_SIGNED ? "Tổng Giám Đốc đã ký hồ sơ" : null;
-            if (news) {
+            const news = STAGES[i].code === STATUS.STAGE_CEO ? "Ban kiểm soát đã kiểm duyệt hồ sơ" : STAGES[i].code === STATUS.CEO_SIGNED ? "Lãnh đạo đã ký hồ sơ" : null;
+            if (news && i === target) {
               await notify(tx, { userIds: [doc.preparerId], type: "STAGE_DONE", title: news, message: `${doc.code} - ${doc.title}`, documentId: doc.id, excludeUserId: actor.id });
             }
           }
@@ -462,7 +466,7 @@ export async function performAction(documentId: string, request: ActionInput, ac
             }
           }
           if (doc.status.code === STATUS.CEO_SIGNED) {
-            // Bỏ mốc TGĐ đã ký: lần trình hiện tại trở lại đang chờ
+            // Bỏ mốc Lãnh đạo đã ký: lần trình hiện tại trở lại đang chờ
             await tx.documentSubmission.updateMany({ where: { documentId: doc.id, round: doc.submissionCount, result: "APPROVED" }, data: { result: "PENDING", resultAt: null } });
             Object.assign(docUpdate, { approvedAt: null, completedAt: null });
           }

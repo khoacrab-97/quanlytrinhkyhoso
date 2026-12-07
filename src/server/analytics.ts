@@ -12,14 +12,14 @@ import { STAGES, projectLabel, shownStatus, stageIndex } from "@/lib/constants";
 
 export const FORMULAS = {
   total: "Số hồ sơ (chưa bị xóa) có ngày lập trong khoảng thời gian và thỏa bộ lọc",
-  completed: "Hồ sơ đã tới giai đoạn cuối 'TGĐ đã ký'",
+  completed: "Hồ sơ đã tới giai đoạn cuối 'Lãnh đạo đã ký'",
   inReview: "Hồ sơ đã in phiếu, đang ở giai đoạn Phụ trách liên quan / Quản lý phòng ban ký duyệt / Ban kiểm soát",
   pending: "Hồ sơ đang soạn phiếu, chưa in",
   returnedNow: "Hồ sơ Ban kiểm soát trả về, đang chờ in ký lại",
   submissions: "Tổng số lần in phiếu & nộp = lần đầu + các lần in ký lại (không tính lượt in lại)",
-  completionRate: "Hồ sơ TGĐ đã ký ÷ (Tổng hồ sơ − Hồ sơ đã hủy) × 100%",
+  completionRate: "Hồ sơ Lãnh đạo đã ký ÷ (Tổng hồ sơ − Hồ sơ đã hủy) × 100%",
   returnRate: "Số hồ sơ bị Ban kiểm soát trả ít nhất 1 lần ÷ Số hồ sơ đã in nộp × 100% (đếm hồ sơ, không đếm số lần trả)",
-  processingDays: "Thời gian xử lý = Thời điểm xác nhận 'TGĐ đã ký' − Thời điểm in nộp lần đầu (ngày); trung bình trên các hồ sơ TGĐ đã ký",
+  processingDays: "Thời gian xử lý = Thời điểm xác nhận 'Lãnh đạo đã ký' − Thời điểm in nộp lần đầu (ngày); trung bình trên các hồ sơ Lãnh đạo đã ký",
   stageDays: "Thời gian ở một giai đoạn = mốc xác nhận giai đoạn kế tiếp − mốc xác nhận giai đoạn đó (cùng một lần nộp)",
   returnsCount: "Tổng số lần trả = số lần Ban kiểm soát trả về; một hồ sơ có thể bị trả nhiều lần",
   errorsCount: "Tổng số lỗi = số lỗi ghi nhận; một lần trả có thể có nhiều lỗi",
