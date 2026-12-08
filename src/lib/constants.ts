@@ -12,12 +12,13 @@ export const STATUS = {
 
 /** Nền dòng hồ sơ theo bước (Theo dõi trình ký, Quản lý hồ sơ) - màu nhạt để không làm tối nội dung; màu đặc để cột ghim không bị lộ nội dung bên dưới */
 export const STATUS_ROW_BG: Record<string, string> = {
-  [STATUS.PREPARING]: "bg-slate-200 hover:bg-slate-300",
-  [STATUS.STAGE_CHECK]: "bg-blue-100 hover:bg-blue-200",
-  [STATUS.STAGE_MANAGER]: "bg-blue-100 hover:bg-blue-200",
-  [STATUS.STAGE_BKS]: "bg-violet-100 hover:bg-violet-200",
-  [STATUS.BKS_RETURNED]: "bg-red-100 hover:bg-red-200",
-  [STATUS.CEO_SIGNED]: "bg-green-100 hover:bg-green-200",
+  // Nền = 60% màu (-100, xám -200) pha trắng; rê chuột hiện đủ màu
+  [STATUS.PREPARING]: "bg-[color-mix(in_oklab,var(--color-slate-200)_60%,white)] hover:bg-slate-200",
+  [STATUS.STAGE_CHECK]: "bg-[color-mix(in_oklab,var(--color-blue-100)_60%,white)] hover:bg-blue-100",
+  [STATUS.STAGE_MANAGER]: "bg-[color-mix(in_oklab,var(--color-blue-100)_60%,white)] hover:bg-blue-100",
+  [STATUS.STAGE_BKS]: "bg-[color-mix(in_oklab,var(--color-violet-100)_60%,white)] hover:bg-violet-100",
+  [STATUS.BKS_RETURNED]: "bg-[color-mix(in_oklab,var(--color-red-100)_60%,white)] hover:bg-red-100",
+  [STATUS.CEO_SIGNED]: "bg-[color-mix(in_oklab,var(--color-green-100)_60%,white)] hover:bg-green-100",
 };
 
 /** Từ Ban kiểm soát trở đi người lập không được rút hồ sơ về trình lại; chỉ khi BKS trả về mới trình ký lại */
