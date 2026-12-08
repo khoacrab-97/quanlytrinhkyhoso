@@ -10,7 +10,7 @@ import { useMe } from "@/components/AppShell";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
-type FieldDef = { key: string; label: string; type?: "text" | "number" | "select" | "bool" | "color" | "date" | "textarea" | "tags" | "multi"; required?: boolean; options?: (lk: Any) => { value: string; label: string }[]; hint?: string; full?: boolean; /** chỉ hiện khi sửa, form thêm mới không có */ editOnly?: boolean };
+type FieldDef = { key: string; label: string; type?: "text" | "number" | "select" | "bool" | "color" | "date" | "textarea" | "tags" | "multi"; required?: boolean; options?: (lk: Any) => { value: string; label: string }[]; hint?: string; full?: boolean };
 type Col = { label: string; render: (r: Any) => ReactNode };
 type Opt = { value: string; label: string };
 /** tabs: lọc danh sách theo một trường (vd phân loại CĐT / NCC / Thầu phụ, phòng ban của loại hồ sơ) */
@@ -31,7 +31,6 @@ export const DEFS: Record<string, Def> = {
     fields: [
       { key: "code", label: "Mã công trình", required: true }, { key: "name", label: "Tên công trình", required: true, full: true },
       { key: "investorId", label: "Chủ đầu tư", type: "select", required: true, options: (lk) => lk.contractors.filter((c: Any) => c.kind === "INVESTOR").map((c: Any) => ({ value: c.id, label: c.name })), hint: "Chọn từ tab CĐT / NCC / thầu phụ (phân loại Chủ đầu tư). Tự điền vào phiếu trình ký khi chọn dự án" }, { key: "location", label: "Địa điểm" },
-      { key: "partnerIds", label: "NCC / thầu phụ của dự án", type: "multi", full: true, editOnly: true, options: (lk) => lk.contractors.filter((c: Any) => c.kind !== "INVESTOR").map((c: Any) => ({ value: c.id, label: c.name })), hint: "Chủ đầu tư đã chọn ở ô Chủ đầu tư phía trên, không cần chọn lại" },
       { key: "description", label: "Mô tả", type: "textarea", full: true }, { key: "active", label: "Đang sử dụng", type: "bool" },
     ],
     cols: [{ label: "Mã", render: (r) => <b>{r.code}</b> }, { label: "Tên công trình", render: (r) => r.name }, { label: "Chủ đầu tư", render: (r) => r.investor }, { label: "NCC / thầu phụ", render: (r) => <span className="whitespace-normal text-xs">{r.partners?.filter((x: Any) => x.contractor.kind !== "INVESTOR").map((x: Any) => x.contractor.name).join(", ")}</span> }, { label: "Địa điểm", render: (r) => r.location }, usage("documents", "Số HS"), usage("members", "Thành viên"), createdByCol, activeCol],
@@ -122,7 +121,6 @@ export function CatalogEditor({ entity, row, initial, note, onClose, onSaved }: 
     if (!row) return base;
     const x: Record<string, Any> = { ...base };
     for (const f of def.fields) x[f.key] = f.type === "date" ? toInputDate(row[f.key]) : row[f.key] ?? (f.type === "bool" ? false : "");
-    if (entity === "projects") x.partnerIds = (row.partners ?? []).map((p: Any) => p.contractorId);
     return x;
   });
   const [busy, setBusy] = useState(false);
@@ -154,7 +152,7 @@ export function CatalogEditor({ entity, row, initial, note, onClose, onSaved }: 
     <Modal open onClose={onClose} title={`${row ? "Sửa" : "Thêm"} ${def.label.toLowerCase()}`} footer={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button loading={busy} onClick={save}>Lưu</Button></>}>
       {note && <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{note}</p>}
       <div className="grid gap-3 md:grid-cols-2">
-        {def.fields.filter((f) => row || !f.editOnly).map((f) => (
+        {def.fields.map((f) => (
           <Field key={f.key} label={f.label} required={f.required} hint={f.hint} className={f.full || f.type === "textarea" ? "md:col-span-2" : ""}>
             {f.type === "select" ? (
               <Select value={v[f.key] ?? ""} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} placeholder="— Chọn —" options={lk ? f.options!(lk) : []} />
