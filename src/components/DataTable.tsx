@@ -144,14 +144,17 @@ export function DataTable<T>({
             ))}
           </thead>
           <tbody>
-            {table.getRowModel().rows.map((r) => (
-              <tr key={r.id} className={cx("group hover:bg-blue-50/40", rowClass?.(r.original))}>
+            {table.getRowModel().rows.map((r) => {
+              // Dòng có màu nền riêng: cột ghim lấy cùng màu với dòng
+              const rc = rowClass?.(r.original);
+              return (
+              <tr key={r.id} className={cx("group", rc ?? "hover:bg-blue-50/40")}>
                 {r.getVisibleCells().map((c) => {
                   const pinned = c.column.getIsPinned();
                   return (
                     <td
                       key={c.id}
-                      className={cx("td whitespace-normal break-words", pinned && "sticky z-[5] bg-white group-hover:bg-blue-50")}
+                      className={cx("td whitespace-normal break-words", pinned && (rc ? "sticky z-[5] bg-inherit" : "sticky z-[5] bg-white group-hover:bg-blue-50"))}
                       style={{ width: c.column.getSize(), maxWidth: c.column.getSize(), left: pinned ? leftOffsets[c.column.id] : undefined }}
                     >
                       {flexRender(c.column.columnDef.cell, c.getContext()) as ReactNode}
@@ -159,7 +162,8 @@ export function DataTable<T>({
                   );
                 })}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
         {!data.length && !loading && <Empty text="Không có hồ sơ phù hợp" />}
