@@ -156,7 +156,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
 
   test("Chế độ người lập tự xác nhận: người lập bấm xác nhận thay PTLQ và Quản lý phòng ban, không thay Ban kiểm soát", async () => {
     const type = await prisma.documentType.findFirstOrThrow();
-    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const p = await prisma.project.findFirstOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
       { docNumber: null, title: "Hồ sơ người lập tự xác nhận", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
       u.lap,
@@ -190,7 +190,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
   test("Chế độ người lập tự xác nhận: Quản lý phòng ban vẫn tự phê duyệt được", async () => {
     // (đã kiểm ở các test trên với chế độ tắt; khi bật, quy tắc của QLPB không đổi)
     const type = await prisma.documentType.findFirstOrThrow();
-    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const p = await prisma.project.findFirstOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
       { docNumber: null, title: "Hồ sơ QLPB tự duyệt khi bật chế độ", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
       u.lap,
@@ -210,7 +210,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
 
   test("Chế độ Đã chuyển BKS: in xong chờ người lập bấm Đã chuyển BKS (vẫn in ký lại được), bỏ qua PTLQ và QLPB", async () => {
     const type = await prisma.documentType.findFirstOrThrow();
-    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const p = await prisma.project.findFirstOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
       { docNumber: null, title: "Hồ sơ chờ Đã chuyển BKS", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
       u.lap,
@@ -252,7 +252,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
 
   test("Chế độ người lập xác nhận tất cả: người lập xác nhận PTLQ, QLPB, BKS, trả về kèm nội dung và Lãnh đạo đã ký", async () => {
     const type = await prisma.documentType.findFirstOrThrow();
-    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const p = await prisma.project.findFirstOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
       { docNumber: null, title: "Hồ sơ người lập xác nhận tất cả", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
       u.lap,
@@ -293,7 +293,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
 
   test("Chế độ chỉ PTLQ / QLPB: người lập không xác nhận / trả về thay Ban kiểm soát", async () => {
     const type = await prisma.documentType.findFirstOrThrow();
-    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const p = await prisma.project.findFirstOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
       { docNumber: null, title: "Hồ sơ chế độ 1 ở BKS", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
       u.lap,
@@ -316,7 +316,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
   test("Chế độ chọn riêng từng phòng ban: chỉ áp dụng cho hồ sơ của phòng ban trình ký đã chọn", async () => {
     const other = await prisma.department.create({ data: { code: `${TAG}-PB2`, name: "Phòng test chế độ 2", preparerConfirmMode: "2" } });
     const type = await prisma.documentType.findFirstOrThrow();
-    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const p = await prisma.project.findFirstOrThrow({ where: { code: `${TAG}-CT` } });
     const mk = (departmentId: string, title: string) => createDocument(
       { docNumber: null, title, typeId: type.id, projectId: p.id, contractorId: null, departmentId, preparerId: u.lap.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
       u.lap,
@@ -346,7 +346,7 @@ describe("Thẩm quyền xác nhận giai đoạn", () => {
 
   test("Người lập là Phụ trách liên quan: bỏ qua bước PTLQ, chuyển thẳng Quản lý phòng ban", async () => {
     const type = await prisma.documentType.findFirstOrThrow();
-    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const p = await prisma.project.findFirstOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
       { docNumber: null, title: "Hồ sơ PTLQ tự lập", typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u.ptlq1.id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
       u.ptlq1,
@@ -363,7 +363,7 @@ describe("Đổi trạng thái theo giai đoạn (không bắt buộc lý do)", 
   /** Hồ sơ mới của người lập, đã in nộp */
   const mkDoc = async (preparer: string, title: string) => {
     const type = await prisma.documentType.findFirstOrThrow();
-    const p = await prisma.project.findUniqueOrThrow({ where: { code: `${TAG}-CT` } });
+    const p = await prisma.project.findFirstOrThrow({ where: { code: `${TAG}-CT` } });
     const doc = await createDocument(
       { docNumber: null, title, typeId: type.id, projectId: p.id, contractorId: null, departmentId: ids.dept, preparerId: u[preparer].id, submitterId: null, recipientId: null, preparedDate: new Date(Date.now() - 86_400_000), priority: 2, notes: null, customFields: null },
       u[preparer],

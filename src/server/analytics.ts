@@ -195,7 +195,7 @@ export async function dashboard(user: CurrentUser, f: Filters) {
     avgDays: avg(ds.map(processingDays).filter((x): x is number => x !== null)),
   })).sort((a, b) => b.total - a.total);
 
-  const byProject = [...groupCount(docs, (d) => d.project?.code ?? `#${d.projectText ?? ""}`)].map(([code, ds]) => ({
+  const byProject = [...groupCount(docs, (d) => d.project?.id ?? `#${d.projectText ?? ""}`)].map(([, ds]) => ({
     code: ds[0].project?.code ?? ds[0].projectText ?? "—",
     name: ds[0].project?.name ?? ds[0].projectText ?? "—",
     total: ds.length,

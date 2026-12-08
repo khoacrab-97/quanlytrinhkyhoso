@@ -59,7 +59,7 @@ export const CATALOGS: Record<string, Cfg> = {
       if (!inv || inv.kind !== "INVESTOR") throw new AppErrorLite(400, "Chủ đầu tư phải chọn trong danh mục CĐT (loại Chủ đầu tư)");
       data.investor = inv.name;
     },
-    include: { createdBy: { select: { id: true, fullName: true } }, partners: { select: { contractorId: true, contractor: { select: { name: true, kind: true } } } }, _count: { select: { documents: true, members: true } } },
+    include: { createdBy: { select: { id: true, fullName: true } }, _count: { select: { documents: true, members: true } } },
     orderBy: { code: "asc" },
     search: ["code", "name", "investor"],
   },

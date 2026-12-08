@@ -48,7 +48,7 @@ export default function ReturnsPage() {
           </form>
           <Select value={f.fixStatus ?? ""} onChange={(e) => set("fixStatus", e.target.value)} placeholder="Tình trạng" options={FIX_FILTER} />
           <Select value={f.departmentId ?? ""} onChange={(e) => set("departmentId", e.target.value)} placeholder="Phòng ban trình" options={(lk?.departments ?? []).map((d) => ({ value: d.id, label: d.name }))} />
-          <Select value={f.projectId ?? ""} onChange={(e) => set("projectId", e.target.value)} placeholder="Công trình" options={(lk?.projects ?? []).map((p) => ({ value: p.id, label: p.code }))} />
+          <Select value={f.projectId ?? ""} onChange={(e) => set("projectId", e.target.value)} placeholder="Công trình" options={(lk?.projects ?? []).map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` }))} />
           <Select value={f.categoryId ?? ""} onChange={(e) => { set("categoryId", e.target.value); set("reasonId", ""); }} placeholder="Nhóm lỗi" options={(lk?.errorCategories ?? []).map((c) => ({ value: c.id, label: c.name }))} />
           <Select value={f.reasonId ?? ""} onChange={(e) => set("reasonId", e.target.value)} placeholder="Lỗi cụ thể" options={(cat?.reasons ?? []).map((r) => ({ value: r.id, label: r.name }))} disabled={!cat} />
           <Select value={f.responsibleId ?? ""} onChange={(e) => set("responsibleId", e.target.value)} placeholder="Người chịu trách nhiệm" options={(lk?.users ?? []).map((u) => ({ value: u.id, label: u.fullName }))} />

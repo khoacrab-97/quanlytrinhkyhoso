@@ -158,7 +158,7 @@ async function seedSample() {
     ["CT-CAU05", "Cầu vượt nút giao Vành đai 3.5", "Ban QLDA Giao thông Hà Nội", "Nam Từ Liêm, Hà Nội"],
   ];
   for (const [code, name, investor, location] of PROJECTS) {
-    await prisma.project.upsert({ where: { code }, create: { code, name, investor, location, startDate: new Date("2025-09-01") }, update: {} });
+    await prisma.project.upsert({ where: { code_name: { code, name } }, create: { code, name, investor, location, startDate: new Date("2025-09-01") }, update: {} });
   }
   const projects = await prisma.project.findMany({ where: { code: { in: PROJECTS.map((p) => p[0]) } } });
 

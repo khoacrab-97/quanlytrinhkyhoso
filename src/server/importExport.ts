@@ -50,7 +50,7 @@ export const IMPORT_COLUMNS = [
   { key: "docNumber", label: "Số hồ sơ", required: false, hint: "Số hiệu văn bản" },
   { key: "title", label: "Tên hồ sơ", required: true, hint: "Bắt buộc" },
   { key: "type", label: "Loại hồ sơ", required: true, hint: "Mã hoặc tên loại hồ sơ trong danh mục" },
-  { key: "project", label: "Công trình", required: true, hint: "Mã công trình (vd: CT-HP01)" },
+  { key: "project", label: "Công trình", required: true, hint: "Mã - Tên công trình (vd: CT-HP01 - Nhà xưởng A). Mã trùng nhiều hạng mục thì ghi đủ Mã - Tên" },
   { key: "contractor", label: "Nhà thầu", required: false, hint: "Mã hoặc tên nhà thầu" },
   { key: "department", label: "Bộ phận lập", required: true, hint: "Mã hoặc tên bộ phận" },
   { key: "preparer", label: "Người lập", required: true, hint: "Tên đăng nhập hoặc họ tên" },
@@ -149,7 +149,9 @@ export async function importDocuments(buf: ArrayBuffer, actor: Actor, commit: bo
     if (!title || (rowNumber === 2 && title === "Bắt buộc")) return; // bỏ dòng trống / dòng hướng dẫn
     const errs: string[] = [];
     const type = find(types, get("type"), ["code", "name"]);
-    const project = find(projects, get("project"), ["code", "name"]);
+    // Mã công trình có thể trùng (nhiều hạng mục): ưu tiên khớp đủ "Mã - Tên" như danh sách chọn trong file mẫu
+    const projectIn = norm(get("project"));
+    const project = projects.find((p) => norm(`${p.code} - ${p.name}`) === projectIn) ?? find(projects, get("project"), ["code", "name"]);
     const dept = find(depts, get("department"), ["code", "name"]);
     const preparer = find(users, get("preparer"), ["username", "fullName"]);
     const submitter = get("submitter") ? find(users, get("submitter"), ["username", "fullName"]) : null;
@@ -160,6 +162,8 @@ export async function importDocuments(buf: ArrayBuffer, actor: Actor, commit: bo
     const approved = parseDate(get("approvedDate"));
     if (!type) errs.push(`Loại hồ sơ "${get("type") ?? ""}" không có trong danh mục`);
     if (!project) errs.push(`Công trình "${get("project") ?? ""}" không có trong danh mục`);
+    else if (projectIn !== norm(project.name) && projectIn !== norm(`${project.code} - ${project.name}`) && projects.filter((p) => p.code === project.code).length > 1)
+      errs.push(`Mã công trình "${project.code}" có nhiều hạng mục, ghi đủ "Mã - Tên công trình"`);
     if (!dept) errs.push(`Bộ phận "${get("department") ?? ""}" không có trong danh mục`);
     if (!preparer) errs.push(`Người lập "${get("preparer") ?? ""}" không tồn tại`);
     if (get("submitter") && !submitter) errs.push(`Người trình "${get("submitter")}" không tồn tại`);

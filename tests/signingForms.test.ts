@@ -24,7 +24,7 @@ before(async () => {
   const u = await prisma.user.findUniqueOrThrow({ where: { username: "admin" } });
   me = { id: u.id, username: u.username, fullName: u.fullName, role: "ADMIN", dataScope: "ALL", departmentId: u.departmentId, departmentName: null, divisionId: null, position: null, projectIds: [], preferences: {}, isBks: false, approvalRole: "ADMIN", catalogGrants: [] };
   // Dự án riêng của file test (các file test chạy song song), xóa sau khi chạy
-  const [t, p, d] = await Promise.all([prisma.documentType.findFirstOrThrow(), prisma.project.upsert({ where: { code: "TEST-SF" }, update: {}, create: { code: "TEST-SF", name: "Công trình test phiếu" } }), prisma.department.findFirstOrThrow()]);
+  const [t, p, d] = await Promise.all([prisma.documentType.findFirstOrThrow(), prisma.project.upsert({ where: { code_name: { code: "TEST-SF", name: "Công trình test phiếu" } }, update: {}, create: { code: "TEST-SF", name: "Công trình test phiếu" } }), prisma.department.findFirstOrThrow()]);
   newDoc = { typeId: t.id, projectId: p.id, departmentId: d.id, contractorId: null, recipientId: null, preparerId: null, docNumber: null };
   // Phòng ban có Phụ trách liên quan thì hồ sơ in nộp dừng ở bước Phụ trách liên quan
   await prisma.user.upsert({ where: { username: "test.sf.ptlq" }, update: { departmentId: d.id, isRelatedPerson: true, active: true }, create: { username: "test.sf.ptlq", fullName: "Test PTLQ", passwordHash: "x", departmentId: d.id, isRelatedPerson: true } });

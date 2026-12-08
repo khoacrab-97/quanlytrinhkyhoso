@@ -190,7 +190,8 @@ model Project {
   createdById String?
   createdBy   User?   @relation("CatProject", fields: [createdById], references: [id], onDelete: SetNull)
   id          String    @id @default(cuid())
-  code        String    @unique
+  /// Mã công trình có thể trùng (một công trình nhiều hạng mục), chỉ không trùng cả Mã và Tên
+  code        String
   name        String
   investor    String? // tên chủ đầu tư (tự điền theo investorId)
   /// Chủ đầu tư: chọn từ danh mục CĐT/NCC/Thầu phụ (loại Chủ đầu tư)
@@ -207,6 +208,8 @@ model Project {
   members   ProjectMember[]
   documents Document[]
   partners  ProjectPartner[]
+
+  @@unique([code, name])
 }
 
 /// Chủ đầu tư / NCC / thầu phụ tham gia dự án - phiếu trình ký chỉ chọn trong danh sách này

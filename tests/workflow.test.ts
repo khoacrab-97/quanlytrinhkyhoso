@@ -18,7 +18,7 @@ before(async () => {
   actor = { id: admin.id, role: "ADMIN", departmentId: admin.departmentId };
   const [type, project, dept] = await Promise.all([
     prisma.documentType.findFirstOrThrow({ where: { code: "TTGD" } }),
-    prisma.project.upsert({ where: { code: "TEST-CT" }, update: {}, create: { code: "TEST-CT", name: "Công trình test" } }), // dự án riêng của file test
+    prisma.project.upsert({ where: { code_name: { code: "TEST-CT", name: "Công trình test" } }, update: {}, create: { code: "TEST-CT", name: "Công trình test" } }), // dự án riêng của file test
     prisma.department.findFirstOrThrow(),
   ]);
   const p = project;
