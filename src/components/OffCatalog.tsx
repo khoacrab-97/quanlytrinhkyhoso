@@ -100,10 +100,10 @@ export function OffCatalogReview() {
         <CatalogEditor
           entity={adding.kind === "project" ? "projects" : "contractors"}
           row={null}
-          initial={{ name: adding.name, ...(adding.investor?.id ? { investorId: adding.investor.id } : {}) }}
+          initial={{ name: adding.name, ...(adding.investor ? { investor: adding.investor.name } : {}) }}
           note={adding.investor && (adding.investor.id
             ? <>Chủ đầu tư lấy theo phiếu trình ký: <b>{adding.investor.name}</b>. Kiểm tra, điều chỉnh nếu cần.</>
-            : <>Phiếu trình ký ghi CĐT / đối tác: <b>{adding.investor.name}</b> (không có trong danh mục Chủ đầu tư). Chọn Chủ đầu tư phù hợp, hoặc thêm vào tab CĐT / NCC / thầu phụ trước.</>)}
+            : <>Phiếu trình ký ghi CĐT / đối tác: <b>{adding.investor.name}</b> (chưa có trong danh mục Chủ đầu tư). Lưu sẽ tự thêm vào danh mục, hoặc gõ chọn Chủ đầu tư khác.</>)}
           onClose={() => setAdding(null)}
           onSaved={(saved) => saved?.id && link(adding, saved.id)}
         />

@@ -20,7 +20,7 @@ export const PATCH = handler<P>(
     if (!existing) throw notFound();
     assertCanModify(user, params.entity, existing);
     const data = (await parseBody(req, c.schema)) as Record<string, unknown>;
-    await c.beforeSave?.(data, existing);
+    await c.beforeSave?.(data, existing, user.id);
     const row = await c.model().update({ where: { id: params.id }, data: c.toData ? c.toData(data, true) : data });
     await audit({ userId: user.id, action: "catalog.update", entity: params.entity, entityId: params.id, detail: { before: existing, after: data }, ip: clientIp(req) });
     return row;

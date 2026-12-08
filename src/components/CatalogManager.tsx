@@ -10,7 +10,7 @@ import { useMe } from "@/components/AppShell";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
-type FieldDef = { key: string; label: string; type?: "text" | "number" | "select" | "bool" | "color" | "date" | "textarea" | "tags" | "multi"; required?: boolean; options?: (lk: Any) => { value: string; label: string }[]; hint?: string; full?: boolean };
+type FieldDef = { key: string; label: string; type?: "text" | "number" | "select" | "bool" | "color" | "date" | "textarea" | "tags" | "multi" | "suggest"; required?: boolean; options?: (lk: Any) => { value: string; label: string }[]; hint?: string; full?: boolean };
 type Col = { label: string; render: (r: Any) => ReactNode };
 type Opt = { value: string; label: string };
 /** tabs: lọc danh sách theo một trường (vd phân loại CĐT / NCC / Thầu phụ, phòng ban của loại hồ sơ) */
@@ -30,7 +30,7 @@ export const DEFS: Record<string, Def> = {
     label: "Công trình / dự án", desc: "Danh sách công trình, dự án mà hồ sơ trình ký thuộc về",
     fields: [
       { key: "code", label: "Mã công trình", required: true }, { key: "name", label: "Tên công trình", required: true, full: true },
-      { key: "investorId", label: "Chủ đầu tư", type: "select", required: true, options: (lk) => lk.contractors.filter((c: Any) => c.kind === "INVESTOR").map((c: Any) => ({ value: c.id, label: c.name })), hint: "Chọn từ tab CĐT / NCC / thầu phụ (phân loại Chủ đầu tư). Tự điền vào phiếu trình ký khi chọn dự án" }, { key: "location", label: "Địa điểm" },
+      { key: "investor", label: "Chủ đầu tư", type: "suggest", required: true, options: (lk) => lk.contractors.filter((c: Any) => c.kind === "INVESTOR").map((c: Any) => ({ value: c.name, label: c.code })), hint: "Gõ để tìm trong danh mục Chủ đầu tư; tên chưa có sẽ tự thêm vào tab CĐT / NCC / thầu phụ. Tự điền vào phiếu trình ký khi chọn dự án" }, { key: "location", label: "Địa điểm" },
       { key: "description", label: "Mô tả", type: "textarea", full: true }, { key: "active", label: "Đang sử dụng", type: "bool" },
     ],
     cols: [{ label: "Mã", render: (r) => <b>{r.code}</b> }, { label: "Tên công trình", render: (r) => r.name }, { label: "Chủ đầu tư", render: (r) => r.investor }, { label: "Địa điểm", render: (r) => r.location }, usage("documents", "Số HS"), usage("members", "Thành viên"), createdByCol, activeCol],
@@ -156,6 +156,14 @@ export function CatalogEditor({ entity, row, initial, note, onClose, onSaved }: 
           <Field key={f.key} label={f.label} required={f.required} hint={f.hint} className={f.full || f.type === "textarea" ? "md:col-span-2" : ""}>
             {f.type === "select" ? (
               <Select value={v[f.key] ?? ""} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} placeholder="— Chọn —" options={lk ? f.options!(lk) : []} />
+            ) : f.type === "suggest" ? (
+              <>
+                <input className="input" list={`dl-${f.key}`} value={v[f.key] ?? ""} placeholder="Gõ để tìm trong danh mục" onChange={(e) => setV({ ...v, [f.key]: e.target.value })} />
+                <datalist id={`dl-${f.key}`}>{(lk ? f.options!(lk) : []).map((o) => <option key={o.label} value={o.value}>{o.label}</option>)}</datalist>
+                {lk && !!String(v[f.key] ?? "").trim() && !f.options!(lk).some((o) => o.value.trim().toLowerCase() === String(v[f.key]).trim().toLowerCase()) && (
+                  <span className="mt-1 block text-xs font-medium text-amber-600">Chưa có trong danh mục: lưu sẽ tự thêm vào danh mục</span>
+                )}
+              </>
             ) : f.type === "bool" ? (
               <input type="checkbox" className="h-4 w-4" checked={!!v[f.key]} onChange={(e) => setV({ ...v, [f.key]: e.target.checked })} />
             ) : f.type === "textarea" ? (

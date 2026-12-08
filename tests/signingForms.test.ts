@@ -9,6 +9,7 @@ import { performAction } from "../src/server/workflow";
 import { deleteDocument, purgeDeletedDocument, restoreDocument } from "../src/server/documents";
 import { uploadDir } from "../src/server/storage";
 import { dismissOffCatalog, listOffCatalog, resolveOffCatalog } from "../src/server/offCatalog";
+import { CATALOGS } from "../src/server/catalogs";
 import type { CurrentUser } from "../src/server/session";
 
 let me: CurrentUser;
@@ -288,6 +289,32 @@ describe("Tên ngoài danh mục", () => {
       await prisma.document.delete({ where: { id: f.documentId } });
     } finally {
       await prisma.offCatalogName.deleteMany({ where: { name: partnerName } });
+    }
+  });
+});
+
+describe("Danh mục công trình: Chủ đầu tư nhập tay", () => {
+  test("tên có trong danh mục thì dùng lại (không phân biệt hoa/thường), tên mới thì tự thêm Chủ đầu tư", async () => {
+    const tag = Date.now();
+    const known = await prisma.contractor.create({ data: { code: `TEST-INV-${tag}`, name: `CĐT test có sẵn ${tag}`, kind: "INVESTOR" } });
+    const newName = `CĐT test mới ${tag}`;
+    try {
+      const a: Record<string, unknown> = { investor: known.name.toUpperCase() };
+      await CATALOGS.projects.beforeSave!(a, null, me.id);
+      assert.equal(a.investorId, known.id);
+      assert.equal(a.investor, known.name);
+
+      const b: Record<string, unknown> = { investor: newName };
+      await CATALOGS.projects.beforeSave!(b, null, me.id);
+      const created = await prisma.contractor.findUniqueOrThrow({ where: { id: b.investorId as string } });
+      assert.equal(created.kind, "INVESTOR");
+      assert.equal(created.name, newName);
+      assert.match(created.code, /^CDT-\d{3}$/);
+      assert.equal(created.createdById, me.id);
+
+      await assert.rejects(async () => CATALOGS.projects.beforeSave!({ investor: null }, null, me.id), /Nhập Chủ đầu tư/);
+    } finally {
+      await prisma.contractor.deleteMany({ where: { OR: [{ id: known.id }, { name: newName }] } });
     }
   });
 });

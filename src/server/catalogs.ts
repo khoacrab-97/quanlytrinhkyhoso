@@ -34,7 +34,7 @@ type Cfg = {
   orderBy?: unknown;
   search?: string[];
   filterKeys?: string[];
-  beforeSave?: (data: Record<string, unknown>, existing: Record<string, unknown> | null) => Promise<void> | void;
+  beforeSave?: (data: Record<string, unknown>, existing: Record<string, unknown> | null, actorId: string) => Promise<void> | void;
   beforeDelete?: (existing: Record<string, unknown>) => Promise<void> | void;
   /** Chuyển dữ liệu đã kiểm tra thành dữ liệu ghi Prisma (vd: quan hệ nhiều-nhiều) */
   toData?: (data: Record<string, unknown>, isUpdate: boolean) => Record<string, unknown>;
@@ -47,16 +47,23 @@ export const CATALOGS: Record<string, Cfg> = {
     label: "Công trình / dự án",
     model: () => m(prisma.project),
     schema: z.object({
-      code, name: str(300), investorId: optId, location: optStr(300), startDate: optDate, endDate: optDate, description: optStr(2000),
+      code, name: str(300), investor: optStr(300), location: optStr(300), startDate: optDate, endDate: optDate, description: optStr(2000),
       active: z.boolean().default(true),
     }),
-    // Chủ đầu tư phải thuộc danh mục CĐT (loại Chủ đầu tư); lưu kèm tên để hiển thị.
-    // Thêm mới bắt buộc chọn Chủ đầu tư (công trình cũ chưa có Chủ đầu tư vẫn sửa / ngừng dùng được)
-    beforeSave: async (data, existing) => {
-      if (!existing && !data.investorId) throw new AppErrorLite(400, "Chọn Chủ đầu tư cho công trình");
-      if (!data.investorId) { data.investor = null; return; }
-      const inv = await prisma.contractor.findUnique({ where: { id: data.investorId as string }, select: { name: true, kind: true } });
-      if (!inv || inv.kind !== "INVESTOR") throw new AppErrorLite(400, "Chủ đầu tư phải chọn trong danh mục CĐT (loại Chủ đầu tư)");
+    // Chủ đầu tư nhập theo tên: khớp danh mục CĐT (loại Chủ đầu tư), chưa có thì tự thêm vào danh mục; lưu kèm tên để hiển thị.
+    // Thêm mới bắt buộc có Chủ đầu tư (công trình cũ chưa có Chủ đầu tư vẫn sửa / ngừng dùng được)
+    beforeSave: async (data, existing, actorId) => {
+      const name = data.investor as string | null;
+      if (!name) {
+        if (!existing) throw new AppErrorLite(400, "Nhập Chủ đầu tư cho công trình");
+        data.investorId = null;
+        return;
+      }
+      // So khớp tên không phân biệt hoa/thường trong code (lower() của Postgres phụ thuộc locale, có thể sai với chữ có dấu)
+      const investors = await prisma.contractor.findMany({ where: { kind: "INVESTOR" }, select: { id: true, name: true } });
+      const inv = investors.find((x) => x.name.trim().toLowerCase() === name.toLowerCase())
+        ?? (await prisma.contractor.create({ data: { code: await nextContractorCode("INVESTOR"), name, kind: "INVESTOR", createdById: actorId }, select: { id: true, name: true } }));
+      data.investorId = inv.id;
       data.investor = inv.name;
     },
     include: { createdBy: { select: { id: true, fullName: true } }, _count: { select: { documents: true, members: true } } },

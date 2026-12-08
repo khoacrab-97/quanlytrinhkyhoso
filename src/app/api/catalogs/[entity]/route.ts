@@ -19,7 +19,7 @@ export const POST = handler<P>(async ({ req, user, params }) => {
   if (!granted(user, params.entity)) throw forbidden();
   const c = getCatalog(params.entity);
   const data = (await parseBody(req, c.schema)) as Record<string, unknown>;
-  await c.beforeSave?.(data, null);
+  await c.beforeSave?.(data, null, user.id);
   // Ghi người thêm (5 danh mục được ủy quyền) để người đó sửa/xóa được mục của mình
   const owner = params.entity in DELEGABLE_CATALOGS ? { createdById: user.id } : {};
   const row = await c.model().create({ data: { ...(c.toData ? c.toData(data, false) : data), ...owner } });
