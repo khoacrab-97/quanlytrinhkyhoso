@@ -1,14 +1,14 @@
 "use client";
 // Quản trị viên xem xét tên Công trình / CĐT / NCC / thầu phụ nhập tay ngoài danh mục:
-// tên được ghi nhận lần đầu khi gõ trên hồ sơ hoặc phiếu trình ký. Thêm mới vào danh mục (sửa lại tên, mã, phân loại cho phù hợp)
-// hoặc gán vào mục có sẵn (chỉ Công trình): hồ sơ mang tên đó chuyển sang mục danh mục, tên được đánh dấu đã xem xét.
+// tên được ghi nhận lần đầu khi gõ trên hồ sơ hoặc phiếu trình ký. Thêm mới vào danh mục (sửa lại tên, mã, phân loại cho phù hợp):
+// hồ sơ mang tên đó chuyển sang mục vừa thêm, tên được đánh dấu đã xem xét.
 // Gỡ: bỏ tên khỏi danh sách, không thêm vào danh mục (hồ sơ giữ nguyên tên nhập tay).
 import Link from "next/link";
 import { useState } from "react";
-import { Link2, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { api, useApi, useLookups } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
-import { Button, Card, ErrorBox, Select, Spinner, useConfirm, useToast } from "@/components/ui";
+import { Button, Card, ErrorBox, Spinner, useConfirm, useToast } from "@/components/ui";
 import { CatalogEditor } from "@/components/CatalogManager";
 
 type Kind = "project" | "contractor";
@@ -23,8 +23,7 @@ const SECTIONS: { kind: Kind; title: string; entity: string }[] = [
 export function OffCatalogReview() {
   const toast = useToast();
   const { data, error, mutate, isLoading } = useApi<Row[]>("/api/admin/off-catalog");
-  const { data: lk, mutate: mutLk } = useLookups();
-  const [pick, setPick] = useState<Record<string, string>>({});
+  const { mutate: mutLk } = useLookups();
   const [adding, setAdding] = useState<Row | null>(null);
   const { confirm, dialog } = useConfirm();
 
@@ -56,11 +55,8 @@ export function OffCatalogReview() {
       <ErrorBox error={error} />
       {SECTIONS.map((s) => {
         const rows = data?.filter((r) => r.kind === s.kind) ?? [];
-        const opts = s.kind === "project" && lk ? lk.projects.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` })) : [];
         return (
-          <Card key={s.kind} className="mb-4" title={`${s.title} nhập tay`} subtitle={s.kind === "project"
-            ? "Tên được điền ngoài danh mục trên hồ sơ / phiếu trình ký, chờ xem xét. Thêm mới vào danh mục hoặc gán vào mục có sẵn: các hồ sơ mang tên này chuyển sang mục danh mục. Không muốn thêm thì bấm Gỡ"
-            : "Tên được điền ngoài danh mục trên hồ sơ / phiếu trình ký, chờ xem xét. Thêm mới vào danh mục: các hồ sơ mang tên này chuyển sang mục danh mục. Không muốn thêm thì bấm Gỡ"} bodyClass="p-0">
+          <Card key={s.kind} className="mb-4" title={`${s.title} nhập tay`} subtitle="Tên được điền ngoài danh mục trên hồ sơ / phiếu trình ký, chờ xem xét. Thêm mới vào danh mục: các hồ sơ mang tên này chuyển sang mục danh mục. Không muốn thêm thì bấm Gỡ" bodyClass="p-0">
             <div className="scroll-thin overflow-x-auto">
               <table className="w-full min-w-[820px]">
                 <thead><tr><th className="th">Tên nhập tay</th><th className="th">Hồ sơ</th><th className="th">Ghi nhận lúc</th><th className="th w-[420px]">Xử lý</th></tr></thead>
@@ -79,10 +75,6 @@ export function OffCatalogReview() {
                         <td className="td">
                           <div className="flex flex-wrap items-center gap-2">
                             <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setAdding(r)}>Thêm mới vào danh mục</Button>
-                            {s.kind === "project" && <>
-                              <div className="min-w-48 flex-1"><Select value={pick[key] ?? ""} onChange={(e) => setPick({ ...pick, [key]: e.target.value })} placeholder="— Gán vào mục có sẵn —" options={opts} /></div>
-                              <Button size="sm" variant="secondary" icon={<Link2 className="h-3.5 w-3.5" />} disabled={!pick[key]} onClick={() => link(r, pick[key])}>Gán</Button>
-                            </>}
                             <Button size="sm" variant="ghost" className="text-red-600" icon={<X className="h-3.5 w-3.5" />} onClick={() => dismiss(r)}>Gỡ</Button>
                           </div>
                         </td>
