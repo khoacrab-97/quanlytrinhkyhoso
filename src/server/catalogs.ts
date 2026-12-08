@@ -32,6 +32,8 @@ type Cfg = {
   schema: z.ZodTypeAny;
   include?: Record<string, unknown>;
   orderBy?: unknown;
+  /** Sắp xếp sau khi đọc, theo tiếng Việt (không phụ thuộc collation của Postgres) */
+  sort?: (a: Record<string, unknown>, b: Record<string, unknown>) => number;
   search?: string[];
   filterKeys?: string[];
   beforeSave?: (data: Record<string, unknown>, existing: Record<string, unknown> | null, actorId: string) => Promise<void> | void;
@@ -67,7 +69,8 @@ export const CATALOGS: Record<string, Cfg> = {
       data.investor = inv.name;
     },
     include: { createdBy: { select: { id: true, fullName: true } }, _count: { select: { documents: true, members: true } } },
-    orderBy: { code: "asc" },
+    // Theo Chủ đầu tư (chưa có Chủ đầu tư xếp cuối), rồi tên công trình A-Z
+    sort: (a, b) => Number(!a.investor) - Number(!b.investor) || String(a.investor ?? "").localeCompare(String(b.investor ?? ""), "vi") || String(a.name).localeCompare(String(b.name), "vi"),
     search: ["code", "name", "investor"],
   },
   documentTypes: {
@@ -215,5 +218,6 @@ export async function listCatalog(entity: string, params: URLSearchParams) {
   if (q && c.search) where.OR = c.search.map((f) => ({ [f]: { contains: q, mode: "insensitive" } }));
   if (params.get("active") === "true") where.active = true;
   for (const k of c.filterKeys ?? []) if (params.get(k)) where[k] = params.get(k);
-  return c.model().findMany({ where, include: c.include, orderBy: c.orderBy });
+  const rows = (await c.model().findMany({ where, include: c.include, orderBy: c.orderBy })) as Record<string, unknown>[];
+  return c.sort ? rows.sort(c.sort) : rows;
 }

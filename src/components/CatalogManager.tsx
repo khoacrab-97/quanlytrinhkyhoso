@@ -33,7 +33,7 @@ export const DEFS: Record<string, Def> = {
       { key: "investor", label: "Chủ đầu tư", type: "suggest", required: true, options: (lk) => lk.contractors.filter((c: Any) => c.kind === "INVESTOR").map((c: Any) => ({ value: c.name, label: c.code })), hint: "Gõ để tìm trong danh mục Chủ đầu tư; tên chưa có sẽ tự thêm vào tab CĐT / NCC / thầu phụ. Tự điền vào phiếu trình ký khi chọn dự án" }, { key: "location", label: "Địa điểm" },
       { key: "description", label: "Mô tả", type: "textarea", full: true }, { key: "active", label: "Đang sử dụng", type: "bool" },
     ],
-    cols: [{ label: "Mã", render: (r) => <b>{r.code}</b> }, { label: "Tên công trình", render: (r) => r.name }, { label: "Chủ đầu tư", render: (r) => r.investor }, { label: "Địa điểm", render: (r) => r.location }, usage("documents", "Số HS"), usage("members", "Thành viên"), createdByCol, activeCol],
+    cols: [{ label: "Mã", render: (r) => <b>{r.code}</b> }, { label: "Chủ đầu tư", render: (r) => r.investor }, { label: "Tên công trình", render: (r) => r.name }, { label: "Địa điểm", render: (r) => r.location }, usage("documents", "Số HS"), usage("members", "Thành viên"), createdByCol, activeCol],
   },
   documentTypes: {
     label: "Loại hồ sơ", desc: "Phân loại hồ sơ trình ký",
