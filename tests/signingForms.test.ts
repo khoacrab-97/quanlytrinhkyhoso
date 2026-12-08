@@ -8,7 +8,7 @@ import { confirmPrint, contentSchema, createForm, deleteForm, formatFormCode, re
 import { performAction } from "../src/server/workflow";
 import { deleteDocument, purgeDeletedDocument, restoreDocument } from "../src/server/documents";
 import { uploadDir } from "../src/server/storage";
-import { listOffCatalog, resolveOffCatalog } from "../src/server/offCatalog";
+import { dismissOffCatalog, listOffCatalog, resolveOffCatalog } from "../src/server/offCatalog";
 import type { CurrentUser } from "../src/server/session";
 
 let me: CurrentUser;
@@ -280,6 +280,11 @@ describe("Tên ngoài danh mục", () => {
       assert.equal(r?.kind, "contractor");
       assert.deepEqual(r?.docs.map((d) => d.id), [f.documentId], "hiện hồ sơ ghi nhận lần đầu");
       assert.equal((await prisma.document.findUniqueOrThrow({ where: { id: f.documentId } })).contractorText, content.partnerName, "hồ sơ giữ nguyên");
+      // Gỡ (không thêm vào danh mục): hết chờ xem xét, gõ lại tên này không báo lại
+      await dismissOffCatalog(r!.id, me.id);
+      assert.equal((await listOffCatalog()).some((x) => x.name === partnerName), false, "đã gỡ khỏi danh sách");
+      await updateForm(me, f.id, { content: { ...content, partnerName } });
+      assert.equal(await prisma.notification.count({ where: { type: "OFF_CATALOG", message: { contains: `"${partnerName}"` } } }), await prisma.user.count({ where: { role: "ADMIN", active: true, deletedAt: null } }), "không báo lại");
       await prisma.document.delete({ where: { id: f.documentId } });
     } finally {
       await prisma.offCatalogName.deleteMany({ where: { name: partnerName } });

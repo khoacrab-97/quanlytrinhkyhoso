@@ -83,6 +83,14 @@ export async function listOffCatalog() {
   return out;
 }
 
+/** Quản trị viên gỡ tên khỏi danh sách chờ xem xét (không thêm vào danh mục): hồ sơ giữ nguyên tên nhập tay, tên này không báo lại */
+export async function dismissOffCatalog(id: string, actorId: string, ip?: string | null) {
+  const row = await prisma.offCatalogName.findUnique({ where: { id } });
+  if (!row) throw new AppErrorLite(404, "Tên ngoài danh mục không tồn tại");
+  await prisma.offCatalogName.update({ where: { id }, data: { resolvedAt: new Date() } });
+  await audit({ userId: actorId, action: "offCatalog.dismiss", entity: row.kind === "project" ? "projects" : "contractors", entityId: row.id, detail: { name: row.name }, ip });
+}
+
 /** Quản trị viên gán tên đã ghi nhận vào mục danh mục: mọi hồ sơ mang tên đó chuyển sang mục này, tên được đánh dấu đã xem xét */
 export async function resolveOffCatalog(input: { id: string; targetId: string }, actorId: string, ip?: string | null) {
   const row = await prisma.offCatalogName.findUnique({ where: { id: input.id } });
