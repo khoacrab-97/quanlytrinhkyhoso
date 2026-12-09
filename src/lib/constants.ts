@@ -10,6 +10,9 @@ export const STATUS = {
   CANCELLED: "CANCELLED", // Đã hủy
 } as const;
 
+/** Dòng hồ sơ do chính mình tạo (nhân viên thuần): vạch màu bên trái + chữ đậm, giữ nguyên nền theo bước */
+export const MINE_ROW = "font-semibold [&>td:first-child]:border-l-4 [&>td:first-child]:border-l-brand-500";
+
 /** Nền dòng hồ sơ theo bước (Theo dõi trình ký, Quản lý hồ sơ) - màu nhạt để không làm tối nội dung; màu đặc để cột ghim không bị lộ nội dung bên dưới */
 export const STATUS_ROW_BG: Record<string, string> = {
   // Nền = 60% màu (-100, xám -200) pha trắng; rê chuột đậm hơn một bậc (-200, xám -300)

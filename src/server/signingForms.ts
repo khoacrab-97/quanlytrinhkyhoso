@@ -223,7 +223,7 @@ export async function formState(user: CurrentUser, form: Awaited<ReturnType<type
     nextResubmitNo: form.document.submissionCount,
     // Người tạo phiếu hoàn về soạn phiếu (sửa nội dung) khi hồ sơ chưa tới Ban kiểm soát; lần nộp hiện tại phải từ phiếu này
     canUnprint: form.createdById === user.id && user.role !== "VIEWER" && form.status === "PRINTED" && latest?.id === form.id
-      && (form.document.status.code === STATUS.STAGE_CHECK || form.document.status.code === STATUS.STAGE_MANAGER)
+      && ([STATUS.STAGE_CHECK, STATUS.STAGE_MANAGER, STATUS.PREPARING] as string[]).includes(form.document.status.code)
       && !!form.printedAt && form.printedAt.getTime() === form.document.lastSubmittedAt?.getTime(),
     isLatest: latest?.id === form.id,
     bksReturned: returned,

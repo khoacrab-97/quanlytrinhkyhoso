@@ -5,10 +5,11 @@ import { Suspense, useMemo, useState } from "react";
 import { Copy, Download, Eye, FileSpreadsheet, Filter, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { api, download, qs, useApi, useLookups } from "@/lib/client";
 import { fmtDate } from "@/lib/dates";
-import { PRIORITY_LABELS, STATUS, STATUS_ROW_BG } from "@/lib/constants";
+import { MINE_ROW, PRIORITY_LABELS, STATUS, STATUS_ROW_BG } from "@/lib/constants";
+import { isPlainStaff } from "@/lib/permissions";
 import { useCan, useMe } from "@/components/AppShell";
 import { DataTable } from "@/components/DataTable";
-import { Badge, Button, Card, ErrorBox, Field, Modal, PageHeader, Pagination, Select, StatusBadge, useConfirm, useToast } from "@/components/ui";
+import { Badge, Button, Card, cx, ErrorBox, Field, Modal, PageHeader, Pagination, Select, StatusBadge, useConfirm, useToast } from "@/components/ui";
 
 type Row = {
   id: string; code: string; docNumber: string | null; title: string; priority: number; isSample: boolean; notes: string | null;
@@ -17,7 +18,7 @@ type Row = {
   type: { name: string }; project: { code: string; name: string } | null; projectText: string | null; contractor: { name: string } | null; department: { name: string };
   preparer: { fullName: string }; submitter: { fullName: string } | null; recipient: { name: string; organization: string | null } | null;
   currentHolder: { fullName: string } | null; currentDepartment: { name: string } | null; currentStep: { name: string } | null;
-  status: { code: string; name: string; color: string; category: string };
+  status: { code: string; name: string; color: string; category: string }; createdById: string;
 };
 
 const FILTER_KEYS = ["q", "projectId", "typeId", "statusId", "category", "departmentId", "preparerId", "contractorId", "from", "to", "dateField", "flag", "sample"] as const;
@@ -228,7 +229,7 @@ function DocumentsInner() {
           onSort={(s, d) => setParams({ sort: s, dir: d }, false)}
           defaultHidden={["contractor", "priority", "notes"]}
           defaultPinned={["code"]}
-          rowClass={(r: Row) => STATUS_ROW_BG[r.status.code]}
+          rowClass={(r: Row) => cx(STATUS_ROW_BG[r.status.code], isPlainStaff(me) && r.createdById === me.id && MINE_ROW)}
         />
         <div className="border-t border-slate-100 px-3">
           <Pagination page={page} pageSize={pageSize} total={data?.total ?? 0} onPage={(p) => setParams({ page: p }, false)} onPageSize={(s) => setParams({ pageSize: s })} />

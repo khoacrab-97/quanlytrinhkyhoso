@@ -522,7 +522,9 @@ export async function undoLastSubmission(documentId: string, submittedAt: Date, 
   return prisma.$transaction(async (tx) => {
     const doc = await tx.document.findFirst({ where: { id: documentId, deletedAt: null }, include: { status: true } });
     if (!doc) throw new AppErrorLite(404, "Hồ sơ không tồn tại");
-    if (doc.status.code !== STATUS.STAGE_CHECK && doc.status.code !== STATUS.STAGE_MANAGER) {
+    // Đang soạn phiếu mà lần nộp từ phiếu đã in vẫn treo (trước đây Đổi trạng thái về Đang soạn): cũng hoàn về được
+    const stalePreparing = doc.status.code === STATUS.PREPARING;
+    if (doc.status.code !== STATUS.STAGE_CHECK && doc.status.code !== STATUS.STAGE_MANAGER && !stalePreparing) {
       throw new AppErrorLite(409, `Hồ sơ đang ở "${doc.status.name}": chỉ hoàn về soạn phiếu khi hồ sơ chưa chuyển sang Ban kiểm soát`);
     }
     const sub = await tx.documentSubmission.findFirst({ where: { documentId, round: doc.submissionCount } });
@@ -549,7 +551,8 @@ export async function undoLastSubmission(documentId: string, submittedAt: Date, 
     }
     // Bỏ mốc giai đoạn của lần nộp; bước đang mở trước lúc nộp mở lại
     await tx.documentActivity.deleteMany({ where: { documentId, type: { in: ["SUBMIT", "RESUBMIT", "FORWARD", "APPROVE"] }, startedAt: { gte: sub.submittedAt } } });
-    await tx.documentActivity.updateMany({ where: { documentId, endedAt: sub.submittedAt, startedAt: { lt: sub.submittedAt } }, data: { endedAt: null } });
+    // (đã Đổi trạng thái về Đang soạn: bước hiện tại đã mở sẵn, không mở lại bước cũ)
+    if (!stalePreparing) await tx.documentActivity.updateMany({ where: { documentId, endedAt: sub.submittedAt, startedAt: { lt: sub.submittedAt } }, data: { endedAt: null } });
 
     const prevIdx = stageIndex(prev.code);
     const summary = `Hoàn về soạn phiếu: bỏ lần nộp trình ${sub.round}, "${doc.status.name}" → "${prev.name}"`;

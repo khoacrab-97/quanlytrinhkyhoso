@@ -77,6 +77,7 @@ export const GET = handler(async ({ req, user }) => {
     const ad = { statusCode: r.status.code, departmentId, preparerDivisionId: r.preparer.divisionId, preparerId, preparerConfirmMode: r.department.preparerConfirmMode };
     return {
       ...rest,
+      createdById,
       status: shownStatus(r.status, r.department.preparerConfirmMode),
       stages,
       canConfirm: process && canConfirm(approver, ad),

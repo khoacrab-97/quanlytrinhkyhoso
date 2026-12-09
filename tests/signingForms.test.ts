@@ -263,6 +263,17 @@ describe("Hoàn về soạn phiếu", () => {
       assert.equal(d.submissionCount, 1, "in lại sau khi hoàn về vẫn là lần trình 1");
       await assert.rejects(() => performAction(id, { action: "change_status", statusId: preparing.id, note: "Thêm nội dung" }, me), /Hoàn về soạn phiếu/);
       assert.equal((await load(f.id)).resubmitNo, 0);
+      // Dữ liệu lệch cũ (hồ sơ đã bị đổi về Đang soạn, phiếu vẫn In, lần nộp treo): người tạo vẫn hoàn về soạn phiếu được
+      await prisma.document.update({ where: { id }, data: { statusId: preparing.id } });
+      assert.equal((await formState(me, await load(f.id))).canUnprint, true);
+      await unprintForm(me, f.id);
+      d = await doc();
+      assert.equal(d.status.code, "PREPARING");
+      assert.equal(d.submissionCount, 0);
+      assert.equal(d.submissions.length, 0);
+      assert.equal((await load(f.id)).status, "DRAFT");
+      await confirmPrint(me, f.id);
+      assert.equal((await doc()).submissionCount, 1);
 
       // Đã tới Ban kiểm soát: không hoàn về được
       await performAction(id, { action: "advance", stage: "STAGE_BKS" }, me);

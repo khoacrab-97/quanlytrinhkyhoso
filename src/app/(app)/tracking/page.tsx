@@ -4,7 +4,8 @@ import { useState } from "react";
 import { CheckCircle2, Printer, Undo2 } from "lucide-react";
 import { qs, useApi, useLookups } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
-import { STAGE_CONFIRM_LABEL, STAGES, STATUS, STATUS_ROW_BG, TO_BKS } from "@/lib/constants";
+import { MINE_ROW, STAGE_CONFIRM_LABEL, STAGES, STATUS, STATUS_ROW_BG, TO_BKS } from "@/lib/constants";
+import { isPlainStaff } from "@/lib/permissions";
 import { ActionDialog, type ActionDoc } from "@/components/ActionDialog";
 import { useMe } from "@/components/AppShell";
 import { Badge, Button, Card, cx, ErrorBox, PageHeader, Pagination, Select, Spinner, StatusBadge, Tabs } from "@/components/ui";
@@ -14,7 +15,7 @@ type Row = {
   id: string; code: string; title: string; submissionCount: number; returnCount: number; lastSubmittedAt: string | null;
   status: { id: string; code: string; name: string; color: string; category: string };
   department: { name: string }; project: { code: string } | null; projectText: string | null; preparer: { fullName: string };
-  stages: Record<string, Stamp>; latestForm: { id: string; code: string; status: string } | null; canProcess: boolean; canConfirm: boolean; canReturn: boolean; toBks: boolean;
+  createdById: string; stages: Record<string, Stamp>; latestForm: { id: string; code: string; status: string } | null; canProcess: boolean; canConfirm: boolean; canReturn: boolean; toBks: boolean;
 };
 type Res = { total: number; rows: Row[]; counts: Record<string, number>; pendingCount: number };
 
@@ -98,7 +99,7 @@ export default function TrackingPage() {
                   const returned = r.status.code === STATUS.BKS_RETURNED;
                   const doc: ActionDoc = { id: r.id, code: r.code, title: r.title, status: r.status };
                   return (
-                    <tr key={r.id} className={STATUS_ROW_BG[r.status.code] ?? "hover:bg-slate-50"}>
+                    <tr key={r.id} className={cx(STATUS_ROW_BG[r.status.code] ?? "hover:bg-slate-50", isPlainStaff(me) && r.createdById === me.id && MINE_ROW)}>
                       <td className="td max-w-xs">
                         <Link className="font-semibold text-brand-600 hover:underline" href={`/documents/${r.id}`}>{r.code}</Link>
                         <p className="text-sm text-slate-700" title={r.title}>{r.title}</p>
