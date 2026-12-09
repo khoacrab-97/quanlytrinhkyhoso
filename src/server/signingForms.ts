@@ -11,7 +11,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "./audit";
 import { AppErrorLite } from "./errors";
-import { createDocument } from "./documents";
+import { createDocument, FIELD_LABELS } from "./documents";
 import { canModifyDocument, documentScopeWhere } from "./scope";
 import { formatFormCode, performAction, undoLastSubmission } from "./workflow";
 import { NO_WITHDRAW_STAGES, noWithdrawMessage, shownStatus, STAGES, STATUS, stageIndex } from "@/lib/constants";
@@ -88,6 +88,48 @@ async function loadDocForForm(user: CurrentUser, documentId: string) {
   return doc;
 }
 
+const sameName = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Lưu phiếu đang soạn: hồ sơ theo phiếu (Tên hồ sơ, Dự án / Công trình, CĐT / NCC) để mục Phiếu trình ký và Theo dõi / Quản lý hồ sơ không lệch.
+ * Tên khớp danh mục thì gắn mục danh mục (giữ mục đang gắn nếu cùng tên; nhiều mục trùng tên thì giữ tên nhập tay), không khớp thì lưu tên nhập tay.
+ */
+async function syncDocumentFromForm(documentId: string, content: FormContent, user: CurrentUser, ip?: string | null) {
+  const doc = await prisma.document.findUniqueOrThrow({ where: { id: documentId }, include: { project: { select: { name: true } }, contractor: { select: { name: true } } } });
+  const pick = <T extends { id: string; name: string }>(rows: T[], name: string, curId: string | null) => {
+    const hits = rows.filter((r) => sameName(r.name, name));
+    return hits.find((h) => h.id === curId) ?? (hits.length === 1 ? hits[0] : null);
+  };
+  const data: Prisma.DocumentUncheckedUpdateInput = {};
+  const changes: Record<string, { from: unknown; to: unknown }> = {};
+  const title = content.docTitle.trim();
+  if (title && title !== doc.title) { data.title = title; changes.title = { from: doc.title, to: title }; }
+  const projectName = content.projectName.trim();
+  if (projectName && !sameName(doc.project?.name ?? doc.projectText, projectName)) {
+    const p = pick(await prisma.project.findMany({ select: { id: true, name: true } }), projectName, doc.projectId);
+    Object.assign(data, { projectId: p?.id ?? null, projectText: p ? null : projectName });
+    changes.projectId = { from: doc.project?.name ?? doc.projectText, to: p?.name ?? projectName };
+  }
+  const partnerName = content.partnerName.trim();
+  if (!sameName(doc.contractor?.name ?? doc.contractorText, partnerName)) {
+    const c = partnerName ? pick(await prisma.contractor.findMany({ select: { id: true, name: true } }), partnerName, doc.contractorId) : null;
+    Object.assign(data, { contractorId: c?.id ?? null, contractorText: c || !partnerName ? null : partnerName });
+    changes.contractorId = { from: doc.contractor?.name ?? doc.contractorText, to: c?.name ?? (partnerName || null) };
+  }
+  if (!Object.keys(changes).length) return;
+  await prisma.$transaction(async (tx) => {
+    await tx.document.update({ where: { id: documentId }, data });
+    await tx.documentActivity.create({
+      data: {
+        documentId, type: "UPDATE", actorId: user.id, departmentId: user.departmentId, startedAt: new Date(), endedAt: new Date(),
+        content: `Cập nhật theo phiếu trình ký: ${Object.keys(changes).map((k) => FIELD_LABELS[k] ?? k).join(", ")}`,
+        meta: JSON.parse(JSON.stringify(changes)),
+      },
+    });
+    await audit({ userId: user.id, action: "document.sync_from_form", entity: "Document", entityId: documentId, detail: changes, ip }, tx);
+  });
+}
+
 /** Tạo phiếu (đang soạn). Số lần trình lại = số lần hồ sơ đã được trình. */
 export async function createForm(input: z.infer<typeof createSchema>, user: CurrentUser, ip?: string | null) {
   if (user.approvalRole === "BKS") throw new AppErrorLite(403, "Ban kiểm soát không tham gia lập phiếu trình ký");
@@ -141,6 +183,8 @@ export async function createForm(input: z.infer<typeof createSchema>, user: Curr
     },
   });
   await audit({ userId: user.id, action: "form.create", entity: "SigningForm", entityId: form.id, detail: { code: form.code, document: doc.code, resubmitNo }, ip });
+  // Phiếu cho hồ sơ có sẵn: nội dung phiếu sửa được, hồ sơ cập nhật theo
+  if (input.documentId) await syncDocumentFromForm(doc.id, input.content, user, ip);
   // Tên dự án / CĐT / NCC gõ trên phiếu (kể cả phiếu của hồ sơ đã có) chưa có trong danh mục: ghi nhận, báo Quản trị viên
   await reportOffCatalog(prisma, doc, { project: input.content.projectName, contractor: input.content.partnerName });
   return form;
@@ -230,6 +274,7 @@ export async function updateForm(user: CurrentUser, id: string, body: { content:
   requireReason(form.resubmitNo, body.reason ?? form.resubmitReason);
   await prisma.signingForm.update({ where: { id }, data: { content: body.content, resubmitReason: form.resubmitNo > 0 ? body.reason ?? form.resubmitReason : null } });
   await audit({ userId: user.id, action: "form.update", entity: "SigningForm", entityId: id, detail: body, ip });
+  await syncDocumentFromForm(form.documentId, body.content, user, ip);
   await reportOffCatalog(prisma, form.document, { project: body.content.projectName, contractor: body.content.partnerName });
 }
 

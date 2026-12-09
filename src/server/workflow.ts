@@ -442,6 +442,10 @@ export async function performAction(documentId: string, request: ActionInput, ac
           const s = await tx.documentStatus.findUnique({ where: { id: input.statusId } });
           if (!s || !s.active) throw new AppErrorLite(400, "Trạng thái không hợp lệ");
           if (s.id === doc.statusId) throw new AppErrorLite(400, "Hồ sơ đã ở trạng thái này");
+          // Về Đang soạn phiếu mà phiếu vẫn đã in (khóa, lần trình vẫn tính) thì phiếu và hồ sơ lệch nhau: dùng Hoàn về soạn phiếu
+          if (s.code === STATUS.PREPARING && (await tx.signingForm.count({ where: { documentId: doc.id, status: "PRINTED" } }))) {
+            throw new AppErrorLite(409, "Hồ sơ đã có phiếu in: không đổi về Đang soạn phiếu. Người tạo phiếu mở phiếu và bấm Hoàn về soạn phiếu (khi hồ sơ chưa tới Ban kiểm soát).");
+          }
           newStatus = s;
           if (s.category === "APPROVED" && !doc.approvedAt) docUpdate.approvedAt = at;
           if (s.category === "COMPLETED" && !doc.completedAt) {

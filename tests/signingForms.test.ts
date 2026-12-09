@@ -248,10 +248,20 @@ describe("Hoàn về soạn phiếu", () => {
       assert.equal(d.submissions.length, 0);
       assert.equal(d.firstSubmittedAt, null);
       assert.equal((await load(f.id)).status, "DRAFT");
-      await updateForm(me, f.id, { content: { ...content, otherContent: "Sửa sau khi hoàn về" } });
+      // Sửa phiếu đang soạn: hồ sơ cập nhật theo (tên, công trình khớp danh mục, CĐT / NCC nhập tay)
+      await updateForm(me, f.id, { content: { ...content, docTitle: "Tên sửa trên phiếu", projectName: "công trình TEST PHIẾU", partnerName: "NCC test nhập tay", otherContent: "Sửa sau khi hoàn về" } });
+      d = await doc();
+      assert.equal(d.title, "Tên sửa trên phiếu");
+      assert.equal(d.projectId, newDoc!.projectId, "tên công trình khớp danh mục (không phân biệt hoa thường)");
+      assert.equal(d.projectText, null);
+      assert.equal(d.contractorId, null);
+      assert.equal(d.contractorText, "NCC test nhập tay");
+      // Đã có phiếu in: không Đổi trạng thái về Đang soạn phiếu
+      const preparing = await prisma.documentStatus.findUniqueOrThrow({ where: { code: "PREPARING" } });
       await confirmPrint(me, f.id);
       d = await doc();
       assert.equal(d.submissionCount, 1, "in lại sau khi hoàn về vẫn là lần trình 1");
+      await assert.rejects(() => performAction(id, { action: "change_status", statusId: preparing.id, note: "Thêm nội dung" }, me), /Hoàn về soạn phiếu/);
       assert.equal((await load(f.id)).resubmitNo, 0);
 
       // Đã tới Ban kiểm soát: không hoàn về được
@@ -336,7 +346,7 @@ describe("Tên ngoài danh mục", () => {
       const r = (await listOffCatalog()).find((x) => x.name === partnerName);
       assert.equal(r?.kind, "contractor");
       assert.deepEqual(r?.docs.map((d) => d.id), [f.documentId], "hiện hồ sơ ghi nhận lần đầu");
-      assert.equal((await prisma.document.findUniqueOrThrow({ where: { id: f.documentId } })).contractorText, content.partnerName, "hồ sơ giữ nguyên");
+      assert.equal((await prisma.document.findUniqueOrThrow({ where: { id: f.documentId } })).contractorText, partnerName, "hồ sơ cập nhật theo phiếu đang soạn");
       // Gỡ (không thêm vào danh mục): hết chờ xem xét, gõ lại tên này không báo lại
       await dismissOffCatalog(r!.id, me.id);
       assert.equal((await listOffCatalog()).some((x) => x.name === partnerName), false, "đã gỡ khỏi danh sách");
