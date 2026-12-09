@@ -141,7 +141,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
                 Hồ sơ <Link className="font-medium text-brand-600 hover:underline" href={`/documents/${form.document.id}`}>{form.document.code}</Link> · <StatusBadge status={form.document.status} /> · Người lập phiếu: {form.createdBy.fullName}
                 {form.printedAt && <> · In lần đầu: {fmtDateTime(form.printedAt)}</>}
               </p>
-              {form.resubmitReason && <p className="mt-1 text-sm"><b>Lý do trình lại:</b> {form.resubmitReason}</p>}
+              {form.resubmitReason && <p className="mt-1 whitespace-pre-line text-sm"><b>Lý do trình lại:</b> {form.resubmitReason}</p>}
             </div>
             <div className="flex flex-wrap gap-2">
               {state.canEdit && <Link href={`/forms/${id}/edit`}><Button variant="secondary" icon={<Pencil className="h-4 w-4" />}>Sửa</Button></Link>}

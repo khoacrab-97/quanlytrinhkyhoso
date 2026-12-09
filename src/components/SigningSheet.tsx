@@ -74,7 +74,7 @@ export function SigningSheet({ c, resubmitNo, reason, code, locked, footer }: { 
                 <div>{box(resubmitNo > 0)} Trình lần: {resubmitNo > 0 ? <b>{resubmitNo + 1}</b> : ".…."}</div>
               </Cell>
               <Cell>Lý do (nếu trình từ lần 2)</Cell>
-              <Cell>: {resubmitNo > 0 ? reason || DOTS : ""}</Cell>
+              <Cell><span style={{ whiteSpace: "pre-line" }}>: {resubmitNo > 0 ? reason || DOTS : ""}</span></Cell>
             </tr>
             <tr>
               <Cell span={4} h={8.4}>
