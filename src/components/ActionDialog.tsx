@@ -8,7 +8,7 @@ import { Button, ErrorBox, Field, Modal, Select, useToast } from "./ui";
 
 export const ACTION_META: Record<string, { label: string; variant: "primary" | "secondary" | "danger" | "success" | "warning"; desc: string }> = {
   advance: { label: "Xác nhận giai đoạn", variant: "primary", desc: "Xác nhận hồ sơ đã qua giai đoạn thuộc thẩm quyền của bạn. Thời điểm được ghi nhận đúng lúc bạn bấm xác nhận." },
-  return: { label: "Trả về", variant: "danger", desc: "Ban kiểm soát trả hồ sơ: chọn nhóm lỗi và nhập nội dung lỗi. Người lập sẽ sửa, Trình ký lại và in ký lại; hồ sơ quay về giai đoạn đầu." },
+  return: { label: "Trả về", variant: "danger", desc: "Ban kiểm soát trả hồ sơ: chọn một hoặc nhiều nhóm lỗi và nhập nội dung lỗi. Người lập sẽ sửa, Trình ký lại và in ký lại; hồ sơ quay về giai đoạn đầu." },
   cancel: { label: "Hủy hồ sơ", variant: "danger", desc: "Hủy hồ sơ. Lịch sử vẫn được giữ nguyên." },
   change_status: { label: "Đổi trạng thái", variant: "secondary", desc: "Đổi trạng thái ngoài luồng chuẩn (chỉ Quản lý/Quản trị). Bắt buộc ghi lý do." },
   change_stage: { label: "Đổi trạng thái", variant: "secondary", desc: "Người tạo hồ sơ lùi bước khi hồ sơ chưa tới Ban kiểm soát (tiến thì bấm xác nhận như bình thường). Ban kiểm soát đổi trong phạm vi BKS đã kiểm duyệt và Lãnh đạo đã ký. Không bắt buộc ghi lý do." },
@@ -33,6 +33,8 @@ export function ActionDialog({ action, doc, targets = [], toBks = false, onClose
   const toast = useToast();
   const { data: lk } = useLookups();
   const [f, setF] = useState<Record<string, string>>({});
+  /** Nhóm lỗi Ban kiểm soát chọn khi trả về (chọn được nhiều nhóm) */
+  const [cats, setCats] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const next = toBks ? { code: STATUS.STAGE_BKS, done: TO_BKS.done } : STAGES[stageIndex(doc.status.code) + 1];
@@ -41,6 +43,7 @@ export function ActionDialog({ action, doc, targets = [], toBks = false, onClose
     if (!action) return;
     setErr(null);
     setF({});
+    setCats([]);
   }, [action, doc]);
 
   if (!action || !lk) return null;
@@ -56,9 +59,9 @@ export function ActionDialog({ action, doc, targets = [], toBks = false, onClose
       let body: Record<string, unknown> = { action, note: n("note") };
       if (action === "advance") body = { ...body, stage: next?.code };
       if (action === "return") {
-        if (!f.categoryId) throw new Error("Chọn nhóm lỗi");
+        if (!cats.length) throw new Error("Chọn ít nhất một nhóm lỗi");
         if (!f.note?.trim()) throw new Error("Nhập nội dung lỗi");
-        body = { action, requirement: f.note.trim(), errors: [{ categoryId: f.categoryId, customReason: f.note.trim() }] };
+        body = { action, requirement: f.note.trim(), errors: cats.map((categoryId) => ({ categoryId, customReason: f.note.trim() })) };
       }
       if (action === "change_status") body = { ...body, statusId: f.statusId };
       if (action === "change_stage") {
@@ -91,7 +94,14 @@ export function ActionDialog({ action, doc, targets = [], toBks = false, onClose
 
         {action === "return" && (
           <Field label="Nhóm lỗi" required className="md:col-span-2">
-            <Select value={f.categoryId ?? ""} onChange={(e) => set("categoryId", e.target.value)} placeholder="— Chọn nhóm lỗi —" options={lk.errorCategories.map((c) => ({ value: c.id, label: c.name }))} />
+            <div className="scroll-thin grid max-h-48 gap-1 overflow-y-auto rounded-md border border-slate-200 p-2 sm:grid-cols-2">
+              {lk.errorCategories.map((c) => (
+                <label key={c.id} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={cats.includes(c.id)} onChange={(e) => setCats((x) => (e.target.checked ? [...x, c.id] : x.filter((id) => id !== c.id)))} />
+                  {c.name}
+                </label>
+              ))}
+            </div>
           </Field>
         )}
 
