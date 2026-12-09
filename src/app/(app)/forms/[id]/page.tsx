@@ -18,7 +18,7 @@ type Data = {
     prints: { id: string; printedAt: string; isReprint: boolean; printedBy: { fullName: string } }[];
     document: { id: string; code: string; title: string; submissionCount: number; returnCount: number; status: { code: string; name: string; color: string } };
   };
-  state: { canEdit: boolean; canEditOther: boolean; canPrint: boolean; canReprint: boolean; canResubmit: boolean; nextResubmitNo: number; bksReturned: boolean; atBks: boolean };
+  state: { canEdit: boolean; canEditOther: boolean; canPrint: boolean; canReprint: boolean; canResubmit: boolean; canUnprint: boolean; nextResubmitNo: number; bksReturned: boolean; atBks: boolean };
   versions: { id: string; code: string; resubmitNo: number; status: string; printedAt: string | null; printCount: number }[];
   approval: { waitingFor: string | null; toBks: boolean; canConfirm: boolean; canReturn: boolean; stageTargets: string[] };
   stages: Record<string, { at: string; by: string } | null>;
@@ -112,6 +112,18 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
     }
   };
 
+  // Người tạo phiếu hoàn về soạn phiếu để sửa nội dung (hồ sơ chưa tới Ban kiểm soát)
+  const unprint = async () => {
+    if (!(await confirm("Hoàn về soạn phiếu", `Hoàn phiếu ${form.code} về đang soạn để sửa nội dung? Lần nộp trình này được bỏ như chưa in (các xác nhận Phụ trách liên quan / Quản lý phòng ban của lần này cũng bỏ). Sửa xong bấm In phiếu để nộp lại.`))) return;
+    try {
+      await api(`/api/signing-forms/${id}/unprint`, { method: "POST" });
+      toast("success", "Đã hoàn về soạn phiếu");
+      mutate();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
+
   // Quản trị viên xóa phiếu đã in (đang trình hoặc đã xong): xóa (ẩn) luôn hồ sơ của phiếu, khôi phục được
   const removePrinted = async () => {
     if (!(await confirm("Xóa phiếu và hồ sơ", `Xóa phiếu ${form.code} cùng hồ sơ ${form.document.code}? Hồ sơ được chuyển vào mục Hồ sơ đã xóa (Quản trị hệ thống → Sao lưu & dữ liệu mẫu), khôi phục được cho tới khi Quản trị viên xóa hẳn khỏi CSDL.`, { danger: true }))) return;
@@ -149,6 +161,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
               {state.canPrint && <Button icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In phiếu</Button>}
               {state.canEditOther && <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => setOther(form.content.otherContent ?? "")}>Sửa Nội dung khác</Button>}
               {form.status === "PRINTED" && reprintOk && <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In lại</Button>}
+              {state.canUnprint && <Button variant="secondary" icon={<Undo2 className="h-4 w-4" />} onClick={unprint}>Hoàn về soạn phiếu</Button>}
               {me.role === "ADMIN" && form.status === "PRINTED" && <Button variant="ghost" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={removePrinted}>Xóa phiếu</Button>}
               {state.canResubmit && state.bksReturned && <Button variant="warning" icon={<RotateCcw className="h-4 w-4" />} onClick={() => setResubmitOpen(true)}>Trình ký lại</Button>}
             </div>

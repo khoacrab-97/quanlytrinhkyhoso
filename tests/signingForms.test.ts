@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "../src/lib/prisma";
-import { confirmPrint, contentSchema, createForm, deleteForm, formatFormCode, resubmitForm, updateForm, updateOtherContent, formState } from "../src/server/signingForms";
+import { confirmPrint, contentSchema, createForm, deleteForm, formatFormCode, resubmitForm, unprintForm, updateForm, updateOtherContent, formState } from "../src/server/signingForms";
 import { performAction } from "../src/server/workflow";
 import { deleteDocument, purgeDeletedDocument, restoreDocument } from "../src/server/documents";
 import { uploadDir } from "../src/server/storage";
@@ -227,6 +227,62 @@ describe("Phiếu trình ký", () => {
     assert.equal(await prisma.project.count({ where: { name } }), 0, "không thêm công trình vào Danh mục");
     await assert.rejects(() => prisma.document.update({ where: { id: f.documentId }, data: { projectText: " " } }), /Document_project_required/, "CSDL không cho hồ sơ thiếu công trình");
     await prisma.document.delete({ where: { id: f.documentId } });
+  });
+});
+
+describe("Hoàn về soạn phiếu", () => {
+  test("người tạo phiếu hoàn về soạn trước Ban kiểm soát: bỏ lần nộp như chưa in, sửa rồi in lại vẫn là lần đó", async () => {
+    const f = await createForm({ documentId: null, newDocument: newDoc, content, reason: null }, me);
+    const id = f.documentId;
+    await prisma.document.update({ where: { id }, data: { isSample: true } });
+    const doc = () => prisma.document.findUniqueOrThrow({ where: { id }, include: { status: true, submissions: true, returns: { include: { errors: true } } } });
+    try {
+      // Lần đầu: hoàn về -> Đang soạn, chưa có lần nộp nào
+      await confirmPrint(me, f.id);
+      const ptlq = await prisma.user.findUniqueOrThrow({ where: { username: "test.sf.ptlq" } });
+      await assert.rejects(() => unprintForm({ ...me, id: ptlq.id }, f.id), /Chỉ người tạo phiếu/);
+      await unprintForm(me, f.id);
+      let d = await doc();
+      assert.equal(d.status.code, "PREPARING");
+      assert.equal(d.submissionCount, 0);
+      assert.equal(d.submissions.length, 0);
+      assert.equal(d.firstSubmittedAt, null);
+      assert.equal((await load(f.id)).status, "DRAFT");
+      await updateForm(me, f.id, { content: { ...content, otherContent: "Sửa sau khi hoàn về" } });
+      await confirmPrint(me, f.id);
+      d = await doc();
+      assert.equal(d.submissionCount, 1, "in lại sau khi hoàn về vẫn là lần trình 1");
+      assert.equal((await load(f.id)).resubmitNo, 0);
+
+      // Đã tới Ban kiểm soát: không hoàn về được
+      await performAction(id, { action: "advance", stage: "STAGE_BKS" }, me);
+      assert.equal((await formState(me, await load(f.id))).canUnprint, false);
+      await assert.rejects(() => unprintForm(me, f.id), /Ban kiểm soát/);
+
+      // BKS trả -> in ký lại -> hoàn về: hồ sơ về BKS trả về, lần trả mở lại
+      const cat = await prisma.errorCategory.findFirstOrThrow({ where: { code: "ND" } });
+      await performAction(id, { action: "return", requirement: "Sai số liệu", errors: [{ categoryId: cat.id, customReason: "Sai số liệu" }] }, me);
+      const f2 = await resubmitForm(me, f.id, { reason: "Sửa số liệu theo BKS" });
+      await confirmPrint(me, f2.id);
+      d = await doc();
+      assert.equal(d.submissionCount, 2);
+      assert.equal(d.returns[0].fixStatus, "CLOSED");
+      await unprintForm(me, f2.id);
+      d = await doc();
+      assert.equal(d.status.code, "BKS_RETURNED");
+      assert.equal(d.submissionCount, 1);
+      assert.equal(d.submissions.length, 1);
+      assert.equal(d.submissions[0].result, "RETURNED");
+      assert.equal(d.returns[0].fixStatus, "OPEN", "lần trả mở lại");
+      assert.equal(d.returns[0].errors[0].resolved, false);
+      assert.equal((await load(f2.id)).status, "DRAFT");
+      await confirmPrint(me, f2.id);
+      d = await doc();
+      assert.equal(d.submissionCount, 2);
+      assert.equal(d.status.code, "STAGE_CHECK");
+    } finally {
+      await prisma.document.delete({ where: { id } }).catch(() => {});
+    }
   });
 });
 

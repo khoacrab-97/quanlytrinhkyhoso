@@ -13,8 +13,8 @@ import { audit } from "./audit";
 import { AppErrorLite } from "./errors";
 import { createDocument } from "./documents";
 import { canModifyDocument, documentScopeWhere } from "./scope";
-import { formatFormCode, performAction } from "./workflow";
-import { NO_WITHDRAW_STAGES, noWithdrawMessage, shownStatus, STAGES, stageIndex } from "@/lib/constants";
+import { formatFormCode, performAction, undoLastSubmission } from "./workflow";
+import { NO_WITHDRAW_STAGES, noWithdrawMessage, shownStatus, STAGES, STATUS, stageIndex } from "@/lib/constants";
 import { approvalFor, BKS_DEPARTMENT_CODE } from "./approval";
 import { reportOffCatalog } from "./offCatalog";
 import type { CurrentUser } from "./session";
@@ -177,6 +177,10 @@ export async function formState(user: CurrentUser, form: Awaited<ReturnType<type
     // Đang ở Ban kiểm soát hoặc chờ Lãnh đạo ký: người lập chưa được trình ký lại (chỉ khi BKS trả về)
     canResubmit: handle && form.status === "PRINTED" && latest?.id === form.id && !closed && !atBks,
     nextResubmitNo: form.document.submissionCount,
+    // Người tạo phiếu hoàn về soạn phiếu (sửa nội dung) khi hồ sơ chưa tới Ban kiểm soát; lần nộp hiện tại phải từ phiếu này
+    canUnprint: form.createdById === user.id && user.role !== "VIEWER" && form.status === "PRINTED" && latest?.id === form.id
+      && (form.document.status.code === STATUS.STAGE_CHECK || form.document.status.code === STATUS.STAGE_MANAGER)
+      && !!form.printedAt && form.printedAt.getTime() === form.document.lastSubmittedAt?.getTime(),
     isLatest: latest?.id === form.id,
     bksReturned: returned,
     /** Đang ở Ban kiểm soát hoặc chờ Lãnh đạo ký */
@@ -310,6 +314,23 @@ export async function confirmPrint(user: CurrentUser, id: string, ip?: string | 
   await prisma.signingFormPrint.create({ data: { formId: id, printedById: user.id, printedAt: now } });
   await audit({ userId: user.id, action: "form.print", entity: "SigningForm", entityId: id, detail: { code: form.code, resubmitNo }, ip });
   return { reprint: false };
+}
+
+/** Hoàn về soạn phiếu: bỏ lần nộp trình của phiếu (như chưa in), phiếu trở lại đang soạn để sửa rồi in lại */
+export async function unprintForm(user: CurrentUser, id: string, ip?: string | null) {
+  const form = await loadForm(user, id);
+  const state = await formState(user, form);
+  if (!state.canUnprint) {
+    if (form.createdById !== user.id) throw new AppErrorLite(403, "Chỉ người tạo phiếu được hoàn về soạn phiếu");
+    if (state.atBks) throw new AppErrorLite(409, "Hồ sơ đã chuyển sang Ban kiểm soát: không hoàn về soạn phiếu được");
+    throw new AppErrorLite(409, "Không hoàn về soạn phiếu được (phiếu chưa in, không phải phiếu mới nhất hoặc hồ sơ không còn chờ Phụ trách liên quan / Quản lý phòng ban)");
+  }
+  const r = await undoLastSubmission(form.documentId, form.printedAt!, user, async (tx) => {
+    const n = await tx.signingForm.updateMany({ where: { id, status: "PRINTED" }, data: { status: "DRAFT", printedAt: null, printCount: 0 } });
+    if (!n.count) throw new AppErrorLite(409, "Phiếu đã được hoàn về soạn trước đó");
+  }, ip);
+  await audit({ userId: user.id, action: "form.unprint", entity: "SigningForm", entityId: id, detail: { code: form.code }, ip });
+  return r;
 }
 
 /** Trình ký lại: tạo phiếu mới (sao chép nội dung), số lần tự tăng, bắt buộc lý do */

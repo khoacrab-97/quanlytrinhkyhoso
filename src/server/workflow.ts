@@ -506,3 +506,66 @@ export async function performAction(documentId: string, request: ActionInput, ac
     { timeout: 20_000 },
   );
 }
+
+/**
+ * Hoàn về soạn phiếu: bỏ lần nộp trình gần nhất khi hồ sơ chưa tới Ban kiểm soát, như chưa in nộp.
+ * Hồ sơ về trạng thái trước lúc in (Đang soạn / BKS trả về / lần trình đang chờ trước đó), số lần trình giảm 1,
+ * lần trả đã đóng khi in ký lại được mở lại. Mốc giai đoạn của lần nộp bị bỏ để theo dõi, thống kê không lệch;
+ * lịch sử trạng thái + nhật ký vẫn ghi lại việc hoàn về.
+ * submittedAt: lúc in của phiếu, phải trùng lần nộp gần nhất. onTx: mở khóa phiếu trong cùng giao dịch.
+ */
+export async function undoLastSubmission(documentId: string, submittedAt: Date, actor: Actor, onTx: (tx: Tx) => Promise<void>, ip?: string | null) {
+  return prisma.$transaction(async (tx) => {
+    const doc = await tx.document.findFirst({ where: { id: documentId, deletedAt: null }, include: { status: true } });
+    if (!doc) throw new AppErrorLite(404, "Hồ sơ không tồn tại");
+    if (doc.status.code !== STATUS.STAGE_CHECK && doc.status.code !== STATUS.STAGE_MANAGER) {
+      throw new AppErrorLite(409, `Hồ sơ đang ở "${doc.status.name}": chỉ hoàn về soạn phiếu khi hồ sơ chưa chuyển sang Ban kiểm soát`);
+    }
+    const sub = await tx.documentSubmission.findFirst({ where: { documentId, round: doc.submissionCount } });
+    if (!sub || sub.result !== "PENDING" || sub.submittedAt.getTime() !== submittedAt.getTime()) {
+      throw new AppErrorLite(409, "Lần nộp trình hiện tại của hồ sơ không phải từ phiếu này");
+    }
+    const at = new Date();
+    const prevSub = await tx.documentSubmission.findFirst({ where: { documentId, round: sub.round - 1 } });
+    // Trạng thái trước lúc in nộp: theo lịch sử trạng thái ghi lúc nộp. Không có (nộp thay lần trình đang chờ, cùng trạng thái): giữ trạng thái; lần đầu: Đang soạn
+    const hist = await tx.documentStatusHistory.findFirst({ where: { documentId, changedAt: sub.submittedAt }, orderBy: { id: "asc" }, include: { fromStatus: true } });
+    const prev = hist?.fromStatus ?? (sub.round === 1 ? await statusByCode(tx, STATUS.PREPARING) : doc.status);
+
+    await tx.documentSubmission.delete({ where: { id: sub.id } });
+    // Lần trình đang chờ bị thay khi in nộp: trở lại đang chờ
+    await tx.documentSubmission.updateMany({ where: { documentId, result: "WITHDRAWN", resultAt: sub.submittedAt }, data: { result: "PENDING", resultAt: null } });
+    // Lần trả được đóng lúc in ký lại (các lần trả trong lần trình trước): mở lại
+    if (prevSub) {
+      const rets = await tx.documentReturn.findMany({ where: { documentId, fixStatus: "CLOSED", returnedAt: { gte: prevSub.submittedAt, lt: sub.submittedAt } } });
+      for (const r of rets) {
+        const closedNow = r.fixedAt?.getTime() === sub.submittedAt.getTime();
+        await tx.documentReturn.update({ where: { id: r.id }, data: { fixStatus: closedNow ? "OPEN" : "FIXED", fixedAt: closedNow ? null : r.fixedAt } });
+        await tx.documentError.updateMany({ where: { returnId: r.id, resolvedAt: sub.submittedAt }, data: { resolved: false, resolvedAt: null } });
+      }
+    }
+    // Bỏ mốc giai đoạn của lần nộp; bước đang mở trước lúc nộp mở lại
+    await tx.documentActivity.deleteMany({ where: { documentId, type: { in: ["SUBMIT", "RESUBMIT", "FORWARD", "APPROVE"] }, startedAt: { gte: sub.submittedAt } } });
+    await tx.documentActivity.updateMany({ where: { documentId, endedAt: sub.submittedAt, startedAt: { lt: sub.submittedAt } }, data: { endedAt: null } });
+
+    const prevIdx = stageIndex(prev.code);
+    const summary = `Hoàn về soạn phiếu: bỏ lần nộp trình ${sub.round}, "${doc.status.name}" → "${prev.name}"`;
+    await addActivity(tx, { documentId, type: "STATUS_CHANGE", actorId: actor.id, departmentId: actor.departmentId, statusId: prev.id, at, content: summary, instant: true });
+    if (prev.id !== doc.statusId) await addStatusHistory(tx, documentId, doc.status, prev, actor.id, at, summary);
+    await tx.document.update({
+      where: { id: documentId },
+      data: {
+        statusId: prev.id,
+        submissionCount: sub.round - 1,
+        lastSubmittedAt: prevSub?.submittedAt ?? null,
+        firstSubmittedAt: prevSub ? doc.firstSubmittedAt : null,
+        lastActivityAt: at,
+        currentHolderId: prevIdx >= 0 ? null : doc.preparerId,
+        currentDepartmentId: doc.departmentId,
+        currentHolderNote: prev.code === STATUS.BKS_RETURNED ? "Chờ in ký lại" : prevIdx >= 0 ? STAGES[prevIdx].label : null,
+      },
+    });
+    await onTx(tx);
+    await audit({ userId: actor.id, action: "document.undo_submit", entity: "Document", entityId: documentId, detail: { code: doc.code, summary }, ip }, tx);
+    return { summary };
+  }, { timeout: 20_000 });
+}
