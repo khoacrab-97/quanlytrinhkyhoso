@@ -105,7 +105,9 @@ function DocumentsInner() {
     const next = { ...params, ...(resetPage ? { page: "1" } : {}), ...patch } as Record<string, unknown>;
     router.replace(`${pathname}${qs(next)}`, { scroll: false });
   };
-  const listUrl = `/api/documents${qs({ ...params, page, pageSize, sort, dir })}`;
+  // Mặc định chỉ hồ sơ do mình tạo; tích Xem tất cả để xem cả hồ sơ người khác (trong phạm vi được xem)
+  const scope = params.all === "1" ? {} : { mine: "1" };
+  const listUrl = `/api/documents${qs({ ...params, ...scope, page, pageSize, sort, dir })}`;
   const { data, error, isLoading, mutate } = useApi<{ total: number; rows: Row[] }>(listUrl);
   const activeFilters = FILTER_KEYS.filter((k) => params[k]);
 
@@ -163,7 +165,7 @@ function DocumentsInner() {
   ], [mutate, me.role]);
 
   const exportFile = (format: "xlsx" | "pdf") =>
-    download(`/api/documents/export${qs({ ...params, sort, dir, format })}`).catch((e) => toast("error", e.message));
+    download(`/api/documents/export${qs({ ...params, ...scope, sort, dir, format })}`).catch((e) => toast("error", e.message));
 
   const opt = (list?: { id: string; name: string; code?: string }[], withCode = false) => (list ?? []).map((x) => ({ value: x.id, label: withCode && x.code ? `${x.code} - ${x.name}` : x.name }));
 
@@ -188,6 +190,10 @@ function DocumentsInner() {
             <input name="q" key={params.q} defaultValue={params.q} className="input" placeholder="Tìm theo mã hồ sơ, số hiệu, tên hồ sơ..." />
             <Button type="submit">Tìm</Button>
           </form>
+          <label className="flex cursor-pointer items-center gap-1.5 text-sm text-slate-700">
+            <input type="checkbox" checked={params.all === "1"} onChange={(e) => setParams({ all: e.target.checked ? "1" : undefined })} />
+            Xem tất cả
+          </label>
           <Button variant="secondary" icon={<Filter className="h-4 w-4" />} onClick={() => setShowFilters((s) => !s)}>Bộ lọc{activeFilters.length ? ` (${activeFilters.length})` : ""}</Button>
           {!!activeFilters.length && <Button variant="ghost" icon={<X className="h-4 w-4" />} onClick={() => router.replace(pathname)}>Xóa lọc</Button>}
         </div>

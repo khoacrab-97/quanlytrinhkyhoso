@@ -504,6 +504,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
 
         <Card title="Thông tin hồ sơ">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+            <div className="col-span-2"><Info label="Tên hồ sơ / Loại hồ sơ"><span className="whitespace-pre-line">{doc.title}</span></Info></div>
             <Info label="Mã hồ sơ">{doc.code}</Info>
             <Info label="Số hồ sơ">{doc.docNumber}</Info>
             <Info label="Loại hồ sơ">{doc.type.name}</Info>

@@ -454,9 +454,11 @@ export const formListInclude = {
 
 export async function listForms(user: CurrentUser, p: z.infer<typeof listSchema>) {
   const where = listWhere(user, p);
+  // Danh sách chỉ phiếu của hồ sơ chưa tới Ban kiểm soát (BKS trả về: quay lại người lập để trình lại); thống kê vẫn tính mọi phiếu
+  const listed: Prisma.SigningFormWhereInput = { AND: [where, { document: { status: { code: { in: [STATUS.PREPARING, STATUS.STAGE_CHECK, STATUS.STAGE_MANAGER, STATUS.BKS_RETURNED] } } } }] };
   const [total, rows, all] = await Promise.all([
-    prisma.signingForm.count({ where }),
-    prisma.signingForm.findMany({ where, include: formListInclude, orderBy: [{ createdAt: "desc" }], skip: (p.page - 1) * p.pageSize, take: p.pageSize }),
+    prisma.signingForm.count({ where: listed }),
+    prisma.signingForm.findMany({ where: listed, include: formListInclude, orderBy: [{ createdAt: "desc" }], skip: (p.page - 1) * p.pageSize, take: p.pageSize }),
     prisma.signingForm.findMany({ where, select: { status: true, resubmitNo: true, printCount: true, createdById: true, documentId: true, createdBy: { select: { fullName: true } }, document: { select: { departmentId: true, department: { select: { name: true } } } } } }),
   ]);
   const printed = all.filter((f) => f.status === "PRINTED");

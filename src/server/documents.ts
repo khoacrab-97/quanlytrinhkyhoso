@@ -236,6 +236,7 @@ export const listQuerySchema = z.object({
   dateField: z.enum(["preparedDate", "firstSubmittedAt", "approvedAt"]).optional(),
   flag: z.enum(["returned", "open"]).optional(),
   sample: z.enum(["only", "exclude"]).optional(),
+  mine: z.enum(["1"]).optional(), // chỉ hồ sơ do mình tạo
   sort: z.string().optional(),
   dir: z.enum(["asc", "desc"]).optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -282,6 +283,7 @@ export function buildDocumentWhere(user: CurrentUser, q: Partial<ListQuery>): Pr
   if (q.flag === "open") and.push({ status: { category: { notIn: ["COMPLETED", "CANCELLED"] } } });
   if (q.sample === "only") and.push({ isSample: true });
   if (q.sample === "exclude") and.push({ isSample: false });
+  if (q.mine === "1") and.push({ createdById: user.id });
   return { AND: and };
 }
 
