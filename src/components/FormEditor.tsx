@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Save } from "lucide-react";
 import { api, typeFitsDept, useApi, useLookups } from "@/lib/client";
 import { toInputDate } from "@/lib/dates";
+import { STATUS } from "@/lib/constants";
 import { SigningSheet, type SheetContent } from "./SigningSheet";
 import { useMe } from "./AppShell";
 import { Button, Card, ErrorBox, Field, Modal, Select, Spinner, useToast } from "./ui";
@@ -93,14 +94,15 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
       .catch((e) => toast("error", e.message));
   }, [documentId, mode, editing, toast]);
 
-  // Sao chép: điền bước 1 theo hồ sơ gốc, nội dung phiếu theo phiếu gần nhất của hồ sơ gốc (chưa có phiếu: theo hồ sơ)
+  // Sao chép (chỉ hồ sơ Lãnh đạo đã ký): điền bước 1 theo hồ sơ gốc, nội dung phiếu theo phiếu gần nhất của hồ sơ gốc (chưa có phiếu: theo hồ sơ), ngày trình ký hôm nay
   useEffect(() => {
     if (editing || !copyFromId) return;
     (async () => {
       const { doc } = await api<{ doc: {
         title: string; typeId: string; departmentId: string; docNumber: string | null; projectId: string | null; projectText: string | null; contractorId: string | null; contractorText: string | null;
-        project: { name: string } | null; contractor: { name: string } | null; department: { name: string }; preparer: { fullName: string }; signingForms: { id: string }[];
+        project: { name: string } | null; contractor: { name: string } | null; department: { name: string }; preparer: { fullName: string }; signingForms: { id: string }[]; status: { code: string };
       } }>(`/api/documents/${copyFromId}`);
+      if (doc.status.code !== STATUS.CEO_SIGNED) throw new Error("Chỉ sao chép hồ sơ Lãnh đạo đã ký");
       const formId = doc.signingForms[0]?.id;
       const content = formId ? (await api<{ form: { content: SheetContent } }>(`/api/signing-forms/${formId}`)).form.content : null;
       setMode("new");
@@ -109,8 +111,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
       setTxt({ project: doc.project?.name ?? doc.projectText ?? "", partner: doc.contractor?.name ?? doc.contractorText ?? "" });
       if (content) {
         keepNames.current = true;
-        setC(content);
-        setPickDate(content.submitDate !== toInputDate(new Date()));
+        setC({ ...content, submitDate: toInputDate(new Date()) });
       } else {
         setC((x) => ({ ...x, docTitle: doc.title, projectName: doc.project?.name ?? doc.projectText ?? "", partnerName: doc.contractor?.name ?? doc.contractorText ?? "", departmentName: doc.department.name }));
       }

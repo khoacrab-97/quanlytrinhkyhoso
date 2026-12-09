@@ -214,7 +214,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
   }));
   const totalErrors = doc.returns.reduce((a: number, r: Any) => a + r.errors.length, 0);
 
-  // Sao chép: sang tạo phiếu mới, nội dung giữ nguyên như hồ sơ / phiếu này, chỉ mã mới
+  // Sao chép (hồ sơ Lãnh đạo đã ký): sang tạo phiếu mới, nội dung giữ nguyên như hồ sơ / phiếu này, ngày trình ký hôm nay, mã mới
   const copy = () => router.push(`/forms/new?copyFrom=${id}`);
   const del = async () => {
     // Xóa = ẩn hồ sơ (khôi phục được). Quản trị viên và người tạo hồ sơ không cần lý do; người khác phải nhập lý do
@@ -271,7 +271,7 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
           <div className="flex flex-wrap gap-2">
             {perms.edit && !beforeBks && <Link href={`/documents/${id}/edit`}><Button variant="secondary" icon={<Pencil className="h-4 w-4" />}>Sửa</Button></Link>}
             {perms.process && !beforeBks && actions.includes("submit") && <Link href={`/forms/new?documentId=${id}`}><Button icon={<Printer className="h-4 w-4" />}>Lập phiếu trình ký</Button></Link>}
-            {perms.copy && <Button variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={copy}>Sao chép</Button>}
+            {perms.copy && doc.status.code === STATUS.CEO_SIGNED && <Button variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={copy}>Sao chép</Button>}
             {perms.delete && <Button variant="secondary" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={del}>Xóa</Button>}
           </div>
         </div>

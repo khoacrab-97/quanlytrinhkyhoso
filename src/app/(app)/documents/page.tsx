@@ -5,7 +5,7 @@ import { Suspense, useMemo, useState } from "react";
 import { Copy, Download, Eye, FileSpreadsheet, Filter, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { api, download, qs, useApi, useLookups } from "@/lib/client";
 import { fmtDate } from "@/lib/dates";
-import { PRIORITY_LABELS, STATUS_ROW_BG } from "@/lib/constants";
+import { PRIORITY_LABELS, STATUS, STATUS_ROW_BG } from "@/lib/constants";
 import { useCan, useMe } from "@/components/AppShell";
 import { DataTable } from "@/components/DataTable";
 import { Badge, Button, Card, ErrorBox, Field, Modal, PageHeader, Pagination, Select, StatusBadge, useConfirm, useToast } from "@/components/ui";
@@ -109,7 +109,7 @@ function DocumentsInner() {
   const { data, error, isLoading, mutate } = useApi<{ total: number; rows: Row[] }>(listUrl);
   const activeFilters = FILTER_KEYS.filter((k) => params[k]);
 
-  // Sao chép: sang tạo phiếu mới, nội dung giữ nguyên, chỉ mã mới
+  // Sao chép (hồ sơ Lãnh đạo đã ký): sang tạo phiếu mới, nội dung giữ nguyên, ngày trình ký hôm nay, mã mới
   const copyDoc = (id: string) => router.push(`/forms/new?copyFrom=${id}`);
 
   // Quản trị viên xóa (ẩn) hồ sơ ngay trên danh sách, không cần lý do; khôi phục được
@@ -155,7 +155,7 @@ function DocumentsInner() {
         <div className="flex gap-0.5">
           <Link href={`/documents/${row.original.id}`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" title="Xem chi tiết"><Eye className="h-4 w-4" /></Link>
           {can("document.edit") && <Link href={`/documents/${row.original.id}/edit`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" title="Sửa"><Pencil className="h-4 w-4" /></Link>}
-          {can("document.create") && <button onClick={() => copyDoc(row.original.id)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" title="Sao chép"><Copy className="h-4 w-4" /></button>}
+          {can("document.create") && row.original.status.code === STATUS.CEO_SIGNED && <button onClick={() => copyDoc(row.original.id)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" title="Sao chép"><Copy className="h-4 w-4" /></button>}
           {me.role === "ADMIN" && <button onClick={() => delDoc(row.original)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa hồ sơ"><Trash2 className="h-4 w-4" /></button>}
         </div>
       ) },
