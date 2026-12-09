@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui";
 
 function Inner() {
   const sp = useSearchParams();
-  return <FormEditor presetDocumentId={sp.get("documentId") ?? undefined} />;
+  return <FormEditor presetDocumentId={sp.get("documentId") ?? undefined} copyFromId={sp.get("copyFrom") ?? undefined} />;
 }
 
 export default function NewFormPage() {

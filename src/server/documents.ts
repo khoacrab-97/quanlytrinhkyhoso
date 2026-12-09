@@ -171,34 +171,6 @@ export const FIELD_LABELS: Record<string, string> = {
   preparedDate: "Ngày lập", priority: "Mức ưu tiên", notes: "Ghi chú", customFields: "Trường mở rộng",
 };
 
-export async function copyDocument(id: string, actor: Actor, ip?: string | null) {
-  const src = await prisma.document.findFirst({ where: { id, deletedAt: null } });
-  if (!src) throw new AppErrorLite(404, "Hồ sơ không tồn tại");
-  const doc = await createDocument(
-    {
-      docNumber: null,
-      title: `${src.title} (bản sao)`,
-      typeId: src.typeId,
-      projectId: src.projectId,
-      projectText: src.projectText,
-      contractorId: src.contractorId,
-      contractorText: src.contractorText,
-      departmentId: src.departmentId,
-      preparerId: actor.id,
-      submitterId: src.submitterId,
-      recipientId: src.recipientId,
-      preparedDate: new Date(),
-      priority: src.priority,
-      notes: src.notes,
-      customFields: (src.customFields as Record<string, unknown>) ?? null,
-    },
-    actor,
-    { ip },
-  );
-  await audit({ userId: actor.id, action: "document.copy", entity: "Document", entityId: doc.id, detail: { from: src.code, to: doc.code }, ip });
-  return doc;
-}
-
 /** Xóa hẳn hồ sơ: mọi phiếu, lịch sử, thông báo (xóa dây chuyền trong CSDL) và file đính kèm trên ổ đĩa */
 export async function purgeDocument(id: string) {
   const files = await prisma.attachment.findMany({ where: { documentId: id }, select: { storedName: true } });
@@ -240,7 +212,8 @@ export async function deleteDocument(id: string, user: CurrentUser, reason: stri
     }
   }
   if (user.role === "VIEWER") throw new AppErrorLite(403, "Bạn không có quyền xóa hồ sơ");
-  if (!reason && user.role !== "ADMIN") throw new AppErrorLite(400, "Nhập lý do xóa (tối thiểu 3 ký tự)");
+  // Quản trị viên và người tạo hồ sơ xóa không cần lý do
+  if (!reason && user.role !== "ADMIN" && doc.createdById !== user.id) throw new AppErrorLite(400, "Nhập lý do xóa (tối thiểu 3 ký tự)");
   await prisma.document.update({ where: { id }, data: { deletedAt: new Date() } });
   await audit({ userId: user.id, action: "document.delete", entity: "Document", entityId: id, detail: { code: doc.code, title: doc.title, reason }, ip });
 }

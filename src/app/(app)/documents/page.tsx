@@ -109,15 +109,8 @@ function DocumentsInner() {
   const { data, error, isLoading, mutate } = useApi<{ total: number; rows: Row[] }>(listUrl);
   const activeFilters = FILTER_KEYS.filter((k) => params[k]);
 
-  const copyDoc = async (id: string) => {
-    try {
-      const r = await api<{ id: string; code: string }>(`/api/documents/${id}/copy`, { method: "POST" });
-      toast("success", `Đã tạo bản sao ${r.code}`);
-      router.push(`/documents/${r.id}/edit`);
-    } catch (e) {
-      toast("error", (e as Error).message);
-    }
-  };
+  // Sao chép: sang tạo phiếu mới, nội dung giữ nguyên, chỉ mã mới
+  const copyDoc = (id: string) => router.push(`/forms/new?copyFrom=${id}`);
 
   // Quản trị viên xóa (ẩn) hồ sơ ngay trên danh sách, không cần lý do; khôi phục được
   const delDoc = async (r: Row) => {

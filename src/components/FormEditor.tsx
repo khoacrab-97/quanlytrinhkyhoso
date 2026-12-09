@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Save } from "lucide-react";
 import { api, typeFitsDept, useApi, useLookups } from "@/lib/client";
 import { toInputDate } from "@/lib/dates";
@@ -37,8 +37,10 @@ function CatalogPick({ typed, id, text, options, placeholder, onPick }: { typed:
   return <SuggestInput value={text} options={options} placeholder="Gõ để tìm trong danh mục" onChange={(v) => onPick(match(options, v)?.value ?? "", v)} />;
 }
 
-export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, presetDocumentId }: {
+export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, presetDocumentId, copyFromId }: {
   id?: string; initial?: SheetContent; initialReason?: string | null; resubmitNo?: number; presetDocumentId?: string;
+  /** Sao chép hồ sơ: tạo hồ sơ + phiếu mới, nội dung giữ nguyên như hồ sơ gốc, chỉ mã mới */
+  copyFromId?: string;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -66,6 +68,8 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   const [reason, setReason] = useState(initialReason ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Sao chép: giữ Phụ trách liên quan / Quản lý phòng ban như phiếu gốc cho tới khi đổi phòng ban hoặc người lập
+  const keepNames = useRef(false);
   // Đã nhập/sửa nội dung mà chưa lưu -> rời trang thì hỏi Lưu / Không lưu / Ở lại
   const [dirty, setDirty] = useState(false);
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
@@ -89,6 +93,30 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
       .catch((e) => toast("error", e.message));
   }, [documentId, mode, editing, toast]);
 
+  // Sao chép: điền bước 1 theo hồ sơ gốc, nội dung phiếu theo phiếu gần nhất của hồ sơ gốc (chưa có phiếu: theo hồ sơ)
+  useEffect(() => {
+    if (editing || !copyFromId) return;
+    (async () => {
+      const { doc } = await api<{ doc: {
+        title: string; typeId: string; departmentId: string; docNumber: string | null; projectId: string | null; projectText: string | null; contractorId: string | null; contractorText: string | null;
+        project: { name: string } | null; contractor: { name: string } | null; department: { name: string }; preparer: { fullName: string }; signingForms: { id: string }[];
+      } }>(`/api/documents/${copyFromId}`);
+      const formId = doc.signingForms[0]?.id;
+      const content = formId ? (await api<{ form: { content: SheetContent } }>(`/api/signing-forms/${formId}`)).form.content : null;
+      setMode("new");
+      // Phòng ban: chỉ Quản trị viên lấy theo hồ sơ gốc (người khác theo phòng ban của mình)
+      setNd((x) => ({ typeId: doc.typeId, projectId: doc.projectId ?? "", contractorId: doc.contractorId ?? "", docNumber: doc.docNumber ?? "", departmentId: me.role === "ADMIN" || !x.departmentId ? doc.departmentId : x.departmentId }));
+      setTxt({ project: doc.project?.name ?? doc.projectText ?? "", partner: doc.contractor?.name ?? doc.contractorText ?? "" });
+      if (content) {
+        keepNames.current = true;
+        setC(content);
+        setPickDate(content.submitDate !== toInputDate(new Date()));
+      } else {
+        setC((x) => ({ ...x, docTitle: doc.title, projectName: doc.project?.name ?? doc.projectText ?? "", partnerName: doc.contractor?.name ?? doc.contractorText ?? "", departmentName: doc.department.name }));
+      }
+    })().catch((e) => toast("error", (e as Error).message));
+  }, [copyFromId, editing, toast, me.role]);
+
   // Phòng ban trình ký mặc định = phòng ban của người lập (chỉ Quản trị viên được đổi)
   const myDeptId = lk?.users.find((u) => u.id === lk.me.id)?.departmentId ?? "";
   const canPickDept = me.role === "ADMIN" || !myDeptId;
@@ -107,7 +135,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   const prepIsRelated = !!lk?.users.find((u) => u.id === prepId)?.isRelatedPerson;
   const autoKey = `${deptId}|${prepId}|${relatedOpts.length}|${managerOpts.length}|${prepIsRelated}`;
   useEffect(() => {
-    if (editing || !deptId) return; // phiếu đang sửa giữ nguyên nội dung đã lưu
+    if (editing || !deptId || keepNames.current) return; // phiếu đang sửa / sao chép giữ nguyên nội dung
     setC((x) => ({ ...x, relatedPersonName: prepIsRelated ? "" : relatedOpts[0]?.fullName ?? "", noRelatedSign: prepIsRelated, managerName: managerOpts[0]?.fullName ?? "" }));
   }, [autoKey, editing]);
 
@@ -154,6 +182,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   const others = lk.users.filter((u) => u.id !== me.id && !u.isDeptManager && u.departmentId && u.departmentId !== bksDeptId && (me.role === "ADMIN" || u.departmentId === myDeptId));
   const set = (k: keyof SheetContent, v: string) => setC((x) => ({ ...x, [k]: v }));
   const pickPreparer = (uid: string) => {
+    keepNames.current = false;
     setPreparerId(uid);
     const u = lk.users.find((x) => x.id === uid);
     setC((x) => ({ ...x, preparerName: u?.fullName ?? me.fullName }));
@@ -172,6 +201,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
       if (p) setC((x) => ({ ...x, projectName: p.name, partnerName: pick?.name ?? p.investor ?? "" }));
     }
     if (k === "departmentId") {
+      keepNames.current = false;
       const d = lk.departments.find((x) => x.id === v);
       if (d) setC((x) => ({ ...x, departmentName: d.name }));
       // Đổi phòng ban: bỏ loại hồ sơ không thuộc phòng ban mới

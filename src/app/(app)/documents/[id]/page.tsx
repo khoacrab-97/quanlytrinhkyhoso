@@ -214,24 +214,18 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
   }));
   const totalErrors = doc.returns.reduce((a: number, r: Any) => a + r.errors.length, 0);
 
-  const copy = async () => {
-    try {
-      const r = await api<{ id: string; code: string }>(`/api/documents/${id}/copy`, { method: "POST" });
-      toast("success", `Đã tạo bản sao ${r.code}`);
-      router.push(`/documents/${r.id}/edit`);
-    } catch (e) {
-      toast("error", (e as Error).message);
-    }
-  };
+  // Sao chép: sang tạo phiếu mới, nội dung giữ nguyên như hồ sơ / phiếu này, chỉ mã mới
+  const copy = () => router.push(`/forms/new?copyFrom=${id}`);
   const del = async () => {
-    // Xóa = ẩn hồ sơ (khôi phục được). Quản trị viên không cần lý do; người khác phải nhập lý do
+    // Xóa = ẩn hồ sơ (khôi phục được). Quản trị viên và người tạo hồ sơ không cần lý do; người khác phải nhập lý do
     const admin = me.role === "ADMIN";
+    const noReason = admin || doc.createdById === me.id;
     const reason = admin
       ? await confirm("Xóa hồ sơ", <>Xóa hồ sơ <b>{doc.code}</b>? Hồ sơ được chuyển vào mục Hồ sơ đã xóa (Quản trị hệ thống → Sao lưu & dữ liệu mẫu), khôi phục được cho tới khi Quản trị viên xóa hẳn khỏi CSDL.</>, { danger: true })
-      : await confirm("Xóa hồ sơ", <>Hồ sơ <b>{doc.code}</b> sẽ bị ẩn khỏi hệ thống (xóa mềm, lịch sử vẫn lưu trong nhật ký). Tiếp tục?</>, { danger: true, input: "Lý do xóa" });
+      : await confirm("Xóa hồ sơ", <>Hồ sơ <b>{doc.code}</b> sẽ bị ẩn khỏi hệ thống (xóa mềm, lịch sử vẫn lưu trong nhật ký). Tiếp tục?</>, { danger: true, ...(noReason ? {} : { input: "Lý do xóa" }) });
     if (!reason) return;
     try {
-      await api(`/api/documents/${id}`, { method: "DELETE", json: admin ? undefined : { reason } });
+      await api(`/api/documents/${id}`, { method: "DELETE", json: noReason ? undefined : { reason } });
       toast("success", "Đã xóa hồ sơ");
       router.push("/documents");
     } catch (e) {
@@ -250,7 +244,9 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
 
   // Nộp/in và BKS trả về thực hiện qua phiếu trình ký (In phiếu / Trình ký lại)
   const primaryActions = actions.filter((a) => !["note", "change_status", "cancel", "submit", "return"].includes(a));
-  const secondaryActions = actions.filter((a) => ["note", "change_status", "cancel"].includes(a));
+  // Hồ sơ chưa tới Ban kiểm soát: không Sửa, Lập phiếu, Hủy hồ sơ, Thêm ghi chú tại đây (sửa qua phiếu trình ký)
+  const beforeBks = ([STATUS.PREPARING, STATUS.STAGE_CHECK, STATUS.STAGE_MANAGER] as string[]).includes(doc.status.code);
+  const secondaryActions = actions.filter((a) => ["note", "change_status", "cancel"].includes(a) && !(beforeBks && (a === "note" || a === "cancel")));
 
   return (
     <div>
@@ -273,8 +269,8 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
             <p className="mt-0.5 text-sm text-slate-500">{doc.docNumber ? `Số: ${doc.docNumber} · ` : ""}{doc.type.name} · {projectLabel(doc)}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {perms.edit && <Link href={`/documents/${id}/edit`}><Button variant="secondary" icon={<Pencil className="h-4 w-4" />}>Sửa</Button></Link>}
-            {perms.process && actions.includes("submit") && <Link href={`/forms/new?documentId=${id}`}><Button icon={<Printer className="h-4 w-4" />}>Lập phiếu trình ký</Button></Link>}
+            {perms.edit && !beforeBks && <Link href={`/documents/${id}/edit`}><Button variant="secondary" icon={<Pencil className="h-4 w-4" />}>Sửa</Button></Link>}
+            {perms.process && !beforeBks && actions.includes("submit") && <Link href={`/forms/new?documentId=${id}`}><Button icon={<Printer className="h-4 w-4" />}>Lập phiếu trình ký</Button></Link>}
             {perms.copy && <Button variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={copy}>Sao chép</Button>}
             {perms.delete && <Button variant="secondary" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={del}>Xóa</Button>}
           </div>

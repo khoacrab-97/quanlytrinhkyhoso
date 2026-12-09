@@ -91,8 +91,9 @@ export const PATCH = handler<P>(
 export const DELETE = handler<P>(
   async ({ req, user, params }) => {
     await loadModifiable(user, params.id);
-    // Quản trị viên xóa hẳn, không cần lý do; người khác bắt buộc nhập lý do
-    const { reason } = user.role === "ADMIN" ? { reason: undefined } : await parseBody(req, z.object({ reason: z.string().trim().min(3, "Nhập lý do xóa (tối thiểu 3 ký tự)") }));
+    // Quản trị viên và người tạo hồ sơ không cần lý do; người khác bắt buộc nhập lý do (kiểm tra trong deleteDocument)
+    const body = await req.json().catch(() => ({}));
+    const { reason } = z.object({ reason: z.string().trim().min(3, "Nhập lý do xóa (tối thiểu 3 ký tự)").optional() }).parse(body ?? {});
     await deleteDocument(params.id, user, reason, clientIp(req));
     return { ok: true };
   },
