@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, CheckCircle2, CircleDot, Clock, Copy, Download, Eye, FileUp, MapPin, Paperclip, Pencil, Printer, Send, Trash2, Undo2, Wrench,
+  ArrowLeft, CheckCircle2, CircleDot, Clock, Copy, Download, Eye, FileUp, MapPin, Paperclip, Pencil, Printer, RotateCcw, Send, Trash2, Undo2, Wrench,
 } from "lucide-react";
 import { api, useApi } from "@/lib/client";
 import { daysBetween, fmtDate, fmtDateTime, round1 } from "@/lib/dates";
@@ -270,7 +270,10 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
           </div>
           <div className="flex flex-wrap gap-2">
             {perms.edit && !beforeBks && <Link href={`/documents/${id}/edit`}><Button variant="secondary" icon={<Pencil className="h-4 w-4" />}>Sửa</Button></Link>}
-            {perms.process && !beforeBks && actions.includes("submit") && <Link href={`/forms/new?documentId=${id}`}><Button icon={<Printer className="h-4 w-4" />}>Lập phiếu trình ký</Button></Link>}
+            {/* BKS trả về: Trình ký lại trên phiếu gần nhất (như bên Phiếu trình ký) thay cho Lập phiếu trình ký */}
+            {perms.process && !beforeBks && (doc.status.code === STATUS.BKS_RETURNED && doc.signingForms?.[0]
+              ? <Link href={`/forms/${doc.signingForms[0].id}?resubmit=1`}><Button variant="warning" icon={<RotateCcw className="h-4 w-4" />}>Trình ký lại</Button></Link>
+              : actions.includes("submit") && <Link href={`/forms/new?documentId=${id}`}><Button icon={<Printer className="h-4 w-4" />}>Lập phiếu trình ký</Button></Link>)}
             {perms.copy && doc.status.code === STATUS.CEO_SIGNED && <Button variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={copy}>Sao chép</Button>}
             {perms.delete && <Button variant="secondary" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={del}>Xóa</Button>}
           </div>

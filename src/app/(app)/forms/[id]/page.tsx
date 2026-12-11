@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, Lock, Pencil, Printer, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { api, useApi } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
@@ -42,6 +42,14 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
   const [busy, setBusy] = useState(false);
   // Xác nhận giai đoạn / trả về / đổi trạng thái ngay trên trang phiếu
   const [act, setAct] = useState<{ action: string; doc: ActionDoc } | null>(null);
+  // Từ trang hồ sơ bấm Trình ký lại (?resubmit=1): mở sẵn hộp Trình ký lại một lần
+  const autoResubmit = useRef(false);
+  useEffect(() => {
+    if (autoResubmit.current || !data?.state.canResubmit || !data.state.bksReturned) return;
+    if (new URLSearchParams(window.location.search).get("resubmit") !== "1") return;
+    autoResubmit.current = true;
+    setResubmitOpen(true);
+  }, [data]);
 
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Spinner />;
