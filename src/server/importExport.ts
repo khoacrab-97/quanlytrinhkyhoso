@@ -50,7 +50,7 @@ export const IMPORT_COLUMNS = [
   { key: "docNumber", label: "Số hồ sơ", required: false, hint: "Số hiệu văn bản" },
   { key: "title", label: "Tên hồ sơ", required: true, hint: "Bắt buộc" },
   { key: "type", label: "Loại hồ sơ", required: true, hint: "Mã hoặc tên loại hồ sơ trong danh mục" },
-  { key: "project", label: "Công trình", required: true, hint: "Mã - Tên công trình (vd: CT-HP01 - Nhà xưởng A). Mã trùng nhiều hạng mục thì ghi đủ Mã - Tên" },
+  { key: "project", label: "Công trình", required: true, hint: "ID - Tên công trình (vd: DA-001 - Nhà xưởng A)" },
   { key: "contractor", label: "Nhà thầu", required: false, hint: "Mã hoặc tên nhà thầu" },
   { key: "department", label: "Bộ phận lập", required: true, hint: "Mã hoặc tên bộ phận" },
   { key: "preparer", label: "Người lập", required: true, hint: "Tên đăng nhập hoặc họ tên" },
@@ -78,7 +78,7 @@ export async function importTemplate() {
     prisma.department.findMany({ where: { active: true } }), prisma.user.findMany({ where: { active: true } }),
     prisma.contractor.findMany({ where: { active: true } }), prisma.recipient.findMany({ where: { active: true } }),
   ]);
-  ref.addRow(["Loại hồ sơ (mã - tên)", "Công trình (mã - tên)", "Bộ phận (mã - tên)", "Nhân sự (tên đăng nhập - họ tên)", "Nhà thầu (mã - tên)", "Người nhận ký"]).font = { bold: true };
+  ref.addRow(["Loại hồ sơ (mã - tên)", "Công trình (ID - tên)", "Bộ phận (mã - tên)", "Nhân sự (tên đăng nhập - họ tên)", "Nhà thầu (mã - tên)", "Người nhận ký"]).font = { bold: true };
   const n = Math.max(types.length, projects.length, depts.length, users.length, contractors.length, recipients.length);
   for (let i = 0; i < n; i++) {
     ref.addRow([
@@ -149,7 +149,7 @@ export async function importDocuments(buf: ArrayBuffer, actor: Actor, commit: bo
     if (!title || (rowNumber === 2 && title === "Bắt buộc")) return; // bỏ dòng trống / dòng hướng dẫn
     const errs: string[] = [];
     const type = find(types, get("type"), ["code", "name"]);
-    // Mã công trình có thể trùng (nhiều hạng mục): ưu tiên khớp đủ "Mã - Tên" như danh sách chọn trong file mẫu
+    // Mã cũ của công trình có thể trùng (nhiều hạng mục): ưu tiên khớp đủ "ID - Tên" như danh sách chọn trong file mẫu
     const projectIn = norm(get("project"));
     const project = projects.find((p) => norm(`${p.code} - ${p.name}`) === projectIn) ?? find(projects, get("project"), ["code", "name"]);
     const dept = find(depts, get("department"), ["code", "name"]);
@@ -163,7 +163,7 @@ export async function importDocuments(buf: ArrayBuffer, actor: Actor, commit: bo
     if (!type) errs.push(`Loại hồ sơ "${get("type") ?? ""}" không có trong danh mục`);
     if (!project) errs.push(`Công trình "${get("project") ?? ""}" không có trong danh mục`);
     else if (projectIn !== norm(project.name) && projectIn !== norm(`${project.code} - ${project.name}`) && projects.filter((p) => p.code === project.code).length > 1)
-      errs.push(`Mã công trình "${project.code}" có nhiều hạng mục, ghi đủ "Mã - Tên công trình"`);
+      errs.push(`ID công trình "${project.code}" có nhiều hạng mục, ghi đủ "ID - Tên công trình"`);
     if (!dept) errs.push(`Bộ phận "${get("department") ?? ""}" không có trong danh mục`);
     if (!preparer) errs.push(`Người lập "${get("preparer") ?? ""}" không tồn tại`);
     if (get("submitter") && !submitter) errs.push(`Người trình "${get("submitter")}" không tồn tại`);

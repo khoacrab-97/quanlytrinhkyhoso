@@ -18,6 +18,8 @@ type Def = { label: string; desc: string; fields: FieldDef[]; cols: Col[]; defau
 
 const PARTNER_KINDS = [{ value: "INVESTOR", label: "Chủ đầu tư" }, { value: "SUPPLIER", label: "Nhà cung cấp" }, { value: "SUBCONTRACTOR", label: "Thầu phụ" }];
 
+const PROJECT_KINDS = [{ value: "MAINTENANCE", label: "Duy tu - Bảo dưỡng" }, { value: "CONSTRUCTION", label: "Thi công" }, { value: "OPERATION", label: "Vận hành công ty" }];
+
 const activeCol: Col = { label: "Trạng thái", render: (r) => (r.active ? <Badge tone="green">Đang dùng</Badge> : <Badge tone="gray">Vô hiệu</Badge>) };
 /** Người thêm mục (5 danh mục được ủy quyền) */
 const createdByCol: Col = { label: "Được thêm bởi", render: (r) => r.createdBy?.fullName ?? <span className="text-slate-400">—</span> };
@@ -29,11 +31,12 @@ export const DEFS: Record<string, Def> = {
   projects: {
     label: "Công trình / dự án", desc: "Danh sách công trình, dự án mà hồ sơ trình ký thuộc về",
     fields: [
-      { key: "code", label: "Mã công trình", required: true }, { key: "name", label: "Tên công trình", required: true, full: true },
+      { key: "kind", label: "Phân loại", type: "select", required: true, options: () => PROJECT_KINDS, hint: "ID tự cấp theo phân loại: DT-001, DA-001, VHCT-001…" }, { key: "name", label: "Tên công trình", required: true, full: true },
       { key: "investor", label: "Chủ đầu tư", type: "suggest", required: true, options: (lk) => lk.contractors.filter((c: Any) => c.kind === "INVESTOR").map((c: Any) => ({ value: c.name, label: c.code })), hint: "Gõ để tìm trong danh mục Chủ đầu tư; tên chưa có sẽ tự thêm vào tab CĐT / NCC / thầu phụ. Tự điền vào phiếu trình ký khi chọn dự án" }, { key: "location", label: "Địa điểm" },
       { key: "description", label: "Mô tả", type: "textarea", full: true }, { key: "active", label: "Đang sử dụng", type: "bool" },
     ],
-    cols: [{ label: "Mã", render: (r) => <b>{r.code}</b> }, { label: "Chủ đầu tư", render: (r) => r.investor }, { label: "Tên công trình", render: (r) => r.name }, { label: "Địa điểm", render: (r) => r.location }, usage("documents", "Số HS"), usage("members", "Thành viên"), createdByCol, activeCol],
+    tabs: { key: "kind", options: PROJECT_KINDS },
+    cols: [{ label: "ID", render: (r) => <b className="whitespace-nowrap">{r.code}</b> }, { label: "Phân loại", render: (r) => PROJECT_KINDS.find((k) => k.value === r.kind)?.label ?? <span className="text-amber-600">Chưa phân loại</span> }, { label: "Chủ đầu tư", render: (r) => r.investor }, { label: "Tên công trình", render: (r) => r.name }, { label: "Địa điểm", render: (r) => r.location }, usage("documents", "Số HS"), usage("members", "Thành viên"), createdByCol, activeCol],
   },
   documentTypes: {
     label: "Loại hồ sơ", desc: "Phân loại hồ sơ trình ký",

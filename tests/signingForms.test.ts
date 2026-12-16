@@ -376,12 +376,12 @@ describe("Danh mục công trình: Chủ đầu tư nhập tay", () => {
     const known = await prisma.contractor.create({ data: { code: `TEST-INV-${tag}`, name: `CĐT test có sẵn ${tag}`, kind: "INVESTOR" } });
     const newName = `CĐT test mới ${tag}`;
     try {
-      const a: Record<string, unknown> = { investor: known.name.toUpperCase() };
+      const a: Record<string, unknown> = { kind: "CONSTRUCTION", investor: known.name.toUpperCase() };
       await CATALOGS.projects.beforeSave!(a, null, me.id);
       assert.equal(a.investorId, known.id);
       assert.equal(a.investor, known.name);
 
-      const b: Record<string, unknown> = { investor: newName };
+      const b: Record<string, unknown> = { kind: "CONSTRUCTION", investor: newName };
       await CATALOGS.projects.beforeSave!(b, null, me.id);
       const created = await prisma.contractor.findUniqueOrThrow({ where: { id: b.investorId as string } });
       assert.equal(created.kind, "INVESTOR");
@@ -389,9 +389,44 @@ describe("Danh mục công trình: Chủ đầu tư nhập tay", () => {
       assert.match(created.code, /^CDT-\d{3}$/);
       assert.equal(created.createdById, me.id);
 
-      await assert.rejects(async () => CATALOGS.projects.beforeSave!({ investor: null }, null, me.id), /Nhập Chủ đầu tư/);
+      await assert.rejects(async () => CATALOGS.projects.beforeSave!({ kind: "CONSTRUCTION", investor: null }, null, me.id), /Nhập Chủ đầu tư/);
     } finally {
       await prisma.contractor.deleteMany({ where: { OR: [{ id: known.id }, { name: newName }] } });
+    }
+  });
+});
+
+describe("Danh mục công trình: ID tự cấp theo phân loại", () => {
+  test("thêm mới và đổi phân loại thì cấp ID theo DT / DA / VHCT; mã cũ giữ nguyên khi phân loại", async () => {
+    const tag = Date.now();
+    const inv = await prisma.contractor.create({ data: { code: `TEST-INV-${tag}`, name: `CĐT test ${tag}`, kind: "INVESTOR" } });
+    const save = async (data: Record<string, unknown>, existing: Record<string, unknown> | null = null) => {
+      const d = { investor: inv.name, name: `CT test ID ${tag}`, ...data };
+      await CATALOGS.projects.beforeSave!(d, existing, me.id);
+      return d as Record<string, unknown>;
+    };
+    try {
+      const a = await save({ kind: "CONSTRUCTION" });
+      assert.match(a.code as string, /^DA-\d{3,}$/);
+      const row = await prisma.project.create({ data: a as never });
+      assert.equal(Number((await save({ kind: "CONSTRUCTION" })).code!.toString().slice(3)), Number(row.code.slice(3)) + 1, "số thứ tự tăng tiếp");
+      assert.match((await save({ kind: "MAINTENANCE" })).code as string, /^DT-\d{3,}$/);
+      assert.match((await save({ kind: "OPERATION" })).code as string, /^VHCT-\d{3,}$/);
+
+      assert.equal((await save({ kind: "CONSTRUCTION" }, row)).code, undefined, "không đổi phân loại: giữ ID");
+      assert.match((await save({ kind: "MAINTENANCE" }, row)).code as string, /^DT-\d{3,}$/);
+
+      // Công trình cũ: chưa phân loại vẫn sửa được, phân loại xong vẫn giữ mã cũ (đánh số lại một lượt sau)
+      const old = { ...row, code: "CT-CU-01", kind: null };
+      assert.equal((await save({ kind: null }, old)).code, undefined);
+      assert.equal((await save({ kind: "CONSTRUCTION" }, old)).code, undefined);
+      assert.equal((await save({ kind: "MAINTENANCE" }, { ...old, kind: "CONSTRUCTION" })).code, undefined);
+
+      await assert.rejects(() => save({ kind: null }), /Chọn phân loại/);
+      await assert.rejects(() => save({ kind: null }, row), /Chọn phân loại/);
+    } finally {
+      await prisma.project.deleteMany({ where: { name: `CT test ID ${tag}` } });
+      await prisma.contractor.delete({ where: { id: inv.id } });
     }
   });
 });

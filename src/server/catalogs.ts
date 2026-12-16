@@ -13,7 +13,17 @@ const code = z.string().trim().min(1, "Nhập mã").max(30).regex(/^[A-Za-z0-9._
 const PARTNER_PREFIX: Record<string, string> = { INVESTOR: "CDT", SUPPLIER: "NCC", SUBCONTRACTOR: "TP" };
 export async function nextContractorCode(kind: string) {
   const prefix = PARTNER_PREFIX[kind] ?? "NCC";
-  const rows = await prisma.contractor.findMany({ where: { code: { startsWith: `${prefix}-` } }, select: { code: true } });
+  return nextCode(prefix, await prisma.contractor.findMany({ where: { code: { startsWith: `${prefix}-` } }, select: { code: true } }));
+}
+
+/** ID của công trình: cùng kiểu, theo phân loại (DT-001, DA-001, VHCT-001) */
+const PROJECT_PREFIX: Record<string, string> = { MAINTENANCE: "DT", CONSTRUCTION: "DA", OPERATION: "VHCT" };
+async function nextProjectCode(kind: string) {
+  const prefix = PROJECT_PREFIX[kind];
+  return nextCode(prefix, await prisma.project.findMany({ where: { code: { startsWith: `${prefix}-` } }, select: { code: true } }));
+}
+
+function nextCode(prefix: string, rows: { code: string }[]) {
   const max = Math.max(0, ...rows.map((r) => Number(r.code.slice(prefix.length + 1)) || 0));
   return `${prefix}-${String(max + 1).padStart(3, "0")}`;
 }
@@ -48,13 +58,21 @@ export const CATALOGS: Record<string, Cfg> = {
   projects: {
     label: "Công trình / dự án",
     model: () => m(prisma.project),
+    // ID (cột code) do hệ thống tự cấp theo phân loại, không nhập tay
     schema: z.object({
-      code, name: str(300), investor: optStr(300), location: optStr(300), startDate: optDate, endDate: optDate, description: optStr(2000),
+      kind: z.enum(["MAINTENANCE", "CONSTRUCTION", "OPERATION"], { error: "Chọn phân loại" }).nullable().optional(), name: str(300), investor: optStr(300), location: optStr(300), startDate: optDate, endDate: optDate, description: optStr(2000),
       active: z.boolean().default(true),
     }),
     // Chủ đầu tư nhập theo tên: khớp danh mục CĐT (loại Chủ đầu tư), chưa có thì tự thêm vào danh mục; lưu kèm tên để hiển thị.
     // Thêm mới bắt buộc có Chủ đầu tư (công trình cũ chưa có Chủ đầu tư vẫn sửa / ngừng dùng được)
     beforeSave: async (data, existing, actorId) => {
+      // Phân loại: bắt buộc khi thêm mới; công trình cũ chưa phân loại vẫn sửa / ngừng dùng được
+      const kind = data.kind as string | null | undefined;
+      if (!kind && (!existing || existing.kind)) throw new AppErrorLite(400, "Chọn phân loại công trình");
+      // Cấp ID khi thêm mới hoặc đổi phân loại. Mã cũ (chưa đánh số lại) thì giữ nguyên khi phân loại
+      const numbered = !!existing?.kind && new RegExp(`^${PROJECT_PREFIX[existing.kind as string]}-\\d+$`).test(existing.code as string);
+      if (kind && (!existing || (numbered && existing.kind !== kind))) data.code = await nextProjectCode(kind);
+
       const name = data.investor as string | null;
       if (!name) {
         if (!existing) throw new AppErrorLite(400, "Nhập Chủ đầu tư cho công trình");
@@ -72,6 +90,7 @@ export const CATALOGS: Record<string, Cfg> = {
     // Theo Chủ đầu tư (chưa có Chủ đầu tư xếp cuối), rồi tên công trình A-Z
     sort: (a, b) => Number(!a.investor) - Number(!b.investor) || String(a.investor ?? "").localeCompare(String(b.investor ?? ""), "vi") || String(a.name).localeCompare(String(b.name), "vi"),
     search: ["code", "name", "investor"],
+    filterKeys: ["kind"],
   },
   documentTypes: {
     label: "Loại hồ sơ",

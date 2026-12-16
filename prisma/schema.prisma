@@ -76,6 +76,13 @@ enum ActivityType {
   ATTACH
 }
 
+/// Phân loại công trình
+enum ProjectKind {
+  MAINTENANCE // Duy tu - Bảo dưỡng
+  CONSTRUCTION // Thi công
+  OPERATION // Vận hành công ty
+}
+
 enum PartnerKind {
   INVESTOR // Chủ đầu tư
   SUPPLIER // Nhà cung cấp
@@ -190,8 +197,10 @@ model Project {
   createdById String?
   createdBy   User?   @relation("CatProject", fields: [createdById], references: [id], onDelete: SetNull)
   id          String    @id @default(cuid())
-  /// Mã công trình có thể trùng (một công trình nhiều hạng mục), chỉ không trùng cả Mã và Tên
+  /// ID hiển thị, tự cấp theo phân loại (DT-001, DA-001, VHCT-001). Công trình cũ chưa đánh số lại vẫn giữ mã cũ (mã cũ có thể trùng, chỉ không trùng cả Mã và Tên)
   code        String
+  /// Công trình cũ để trống cho tới khi được phân loại
+  kind        ProjectKind?
   name        String
   investor    String? // tên chủ đầu tư (tự điền theo investorId)
   /// Chủ đầu tư: chọn từ danh mục CĐT/NCC/Thầu phụ (loại Chủ đầu tư)
