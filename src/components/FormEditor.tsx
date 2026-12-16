@@ -191,7 +191,15 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   };
   const setNew = (k: keyof typeof nd, v: string) => {
     setNd((x) => ({ ...x, [k]: v }));
-    if (k === "projectId") {
+    if (k === "projectId" && !v) {
+      // Bỏ dự án đang chọn trong danh mục (đổi sang tên nhập tay): xóa CĐT / NCC đã điền theo dự án cũ, cả ở nội dung phiếu.
+      // Đang gõ tên ngoài danh mục (chưa chọn dự án nào): giữ nguyên CĐT / NCC người lập đã nhập
+      if (nd.projectId) {
+        setNd((x) => ({ ...x, contractorId: "" }));
+        setTxt((x) => ({ ...x, partner: "" }));
+        setC((x) => ({ ...x, partnerName: "" }));
+      }
+    } else if (k === "projectId") {
       const p = lk.projects.find((x) => x.id === v);
       // Chọn dự án -> tự điền tên dự án và Chủ đầu tư của dự án (dự án chưa gắn Chủ đầu tư mà chỉ có 1 đối tác thì điền đối tác đó).
       // Hồ sơ liên quan NCC / thầu phụ thì người lập sửa lại ô này.
