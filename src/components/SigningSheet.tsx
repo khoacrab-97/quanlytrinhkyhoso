@@ -53,7 +53,7 @@ export function SigningSheet({ c, resubmitNo, reason, code, locked, footer }: { 
           <tbody>
             <tr>
               <Cell h={8.9} bold>Tên hồ sơ/ Loại hồ sơ</Cell>
-              <Cell span={3} bold>: {c.docTitle || DOTS}</Cell>
+              <Cell span={3} bold><span style={{ whiteSpace: "pre-line" }}>: {c.docTitle || DOTS}</span></Cell>
             </tr>
             <tr>
               <Cell h={7.5}>Dự án/ Công trình</Cell>
