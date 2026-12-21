@@ -23,6 +23,13 @@ const PROJECT_KINDS = [{ value: "MAINTENANCE", label: "Duy tu - Bảo dưỡng" 
 const activeCol: Col = { label: "Trạng thái", render: (r) => (r.active ? <Badge tone="green">Đang dùng</Badge> : <Badge tone="gray">Vô hiệu</Badge>) };
 /** Người thêm mục (5 danh mục được ủy quyền) */
 const createdByCol: Col = { label: "Được thêm bởi", render: (r) => r.createdBy?.fullName ?? <span className="text-slate-400">—</span> };
+/** Tên các phòng ban áp dụng loại hồ sơ (id của phòng ban đã xóa được bỏ qua) */
+function DeptNames({ ids }: { ids: string[] }) {
+  const { data: lk } = useLookups();
+  const names = (lk?.departments ?? []).filter((d) => ids.includes(d.id)).map((d) => d.name);
+  if (names.length) return <>{names.join(", ")}</>;
+  return ids.length && lk ? <span className="text-slate-400">Phòng ban đã ngừng dùng</span> : <span className="text-slate-400">Dùng chung</span>;
+}
 const usage = (k: string, label = "Đang dùng") => ({ label, render: (r: Any) => r._count?.[k] ?? 0 });
 /** Phòng ban lập hồ sơ (bỏ phòng Quản trị và Ban kiểm soát) */
 const docDepartments = (lk: Any): Opt[] => lk.departments.filter((d: Any) => d.code !== "ADMIN" && d.code !== "BKS").map((d: Any) => ({ value: d.id, label: d.name }));
@@ -42,11 +49,11 @@ export const DEFS: Record<string, Def> = {
     label: "Loại hồ sơ", desc: "Phân loại hồ sơ trình ký",
     fields: [
       { key: "code", label: "Mã loại", required: true }, { key: "name", label: "Tên loại hồ sơ", required: true },
-      { key: "departmentId", label: "Phòng ban", type: "select", options: docDepartments, hint: "Nhóm hồ sơ trình của phòng ban. Để trống: dùng chung cho mọi phòng ban" },
+      { key: "departmentIds", label: "Phòng ban áp dụng", type: "multi", options: docDepartments, hint: "Chọn một hoặc nhiều phòng ban. Để trống: dùng chung cho mọi phòng ban", full: true },
       { key: "description", label: "Mô tả", type: "textarea", full: true }, { key: "active", label: "Đang sử dụng", type: "bool" },
     ],
-    cols: [{ label: "Mã", render: (r) => <b>{r.code}</b> }, { label: "Tên loại", render: (r) => r.name }, { label: "Phòng ban", render: (r) => r.department?.name ?? <span className="text-slate-400">Dùng chung</span> }, usage("documents", "Số HS"), createdByCol, activeCol],
-    tabs: { key: "departmentId", options: docDepartments },
+    cols: [{ label: "Mã", render: (r) => <b>{r.code}</b> }, { label: "Tên loại", render: (r) => r.name }, { label: "Phòng ban", render: (r) => <DeptNames ids={r.departmentIds} /> }, usage("documents", "Số HS"), createdByCol, activeCol],
+    tabs: { key: "departmentIds", options: docDepartments },
   },
   departments: {
     label: "Bộ phận", desc: "Phòng ban, ban chỉ huy, bộ phận tham gia lập và xử lý hồ sơ",
@@ -284,7 +291,7 @@ export function CatalogTable({ entity, canEdit, canAdd = true }: { entity: strin
           </div>
         )}
       </Card>
-      {editing !== false && <CatalogEditor entity={entity} row={editing} initial={def.tabs && tab ? { [def.tabs.key]: tab } : undefined} onClose={() => setEditing(false)} onSaved={refresh} />}
+      {editing !== false && <CatalogEditor entity={entity} row={editing} initial={def.tabs && tab ? { [def.tabs.key]: def.fields.find((f) => f.key === def.tabs!.key)?.type === "multi" ? [tab] : tab } : undefined} onClose={() => setEditing(false)} onSaved={refresh} />}
       {dialog}
     </>
   );

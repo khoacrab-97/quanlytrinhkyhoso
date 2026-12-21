@@ -9,7 +9,8 @@ import { performAction } from "../src/server/workflow";
 import { deleteDocument, purgeDeletedDocument, restoreDocument } from "../src/server/documents";
 import { uploadDir } from "../src/server/storage";
 import { dismissOffCatalog, listOffCatalog, resolveOffCatalog } from "../src/server/offCatalog";
-import { CATALOGS } from "../src/server/catalogs";
+import { CATALOGS, listCatalog } from "../src/server/catalogs";
+import { typeFitsDept } from "../src/lib/client";
 import type { CurrentUser } from "../src/server/session";
 
 let me: CurrentUser;
@@ -427,6 +428,26 @@ describe("Danh mục công trình: ID tự cấp theo phân loại", () => {
     } finally {
       await prisma.project.deleteMany({ where: { name: `CT test ID ${tag}` } });
       await prisma.contractor.delete({ where: { id: inv.id } });
+    }
+  });
+});
+
+describe("Danh mục loại hồ sơ: áp dụng cho nhiều phòng ban", () => {
+  test("lọc theo từng phòng ban đều thấy loại hồ sơ; để trống là dùng chung", async () => {
+    const tag = Date.now();
+    const [d1, d2, d3] = await prisma.department.findMany({ take: 3, orderBy: { code: "asc" } });
+    assert.deepEqual((CATALOGS.documentTypes.schema.parse({ code: `T${tag}`, name: "x" }) as { departmentIds: string[] }).departmentIds, [], "mặc định dùng chung");
+    const t2 = await prisma.documentType.create({ data: { code: `TEST-LHS-${tag}`, name: "Loại test 2 phòng", departmentIds: [d1.id, d2.id] } });
+    try {
+      const has = async (deptId: string) => (await listCatalog("documentTypes", new URLSearchParams({ departmentIds: deptId }))).some((r) => r.id === t2.id);
+      assert.equal(await has(d1.id), true);
+      assert.equal(await has(d2.id), true);
+      assert.equal(await has(d3.id), false);
+      assert.equal(typeFitsDept(t2, d2.id), true);
+      assert.equal(typeFitsDept(t2, d3.id), false);
+      assert.equal(typeFitsDept({ departmentIds: [] }, d3.id), true, "dùng chung");
+    } finally {
+      await prisma.documentType.delete({ where: { id: t2.id } });
     }
   });
 });

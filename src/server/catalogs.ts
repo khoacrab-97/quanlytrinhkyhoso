@@ -46,6 +46,8 @@ type Cfg = {
   sort?: (a: Record<string, unknown>, b: Record<string, unknown>) => number;
   search?: string[];
   filterKeys?: string[];
+  /** Lọc theo cột dạng danh sách: giữ mục có chứa giá trị được chọn */
+  arrayFilterKeys?: string[];
   beforeSave?: (data: Record<string, unknown>, existing: Record<string, unknown> | null, actorId: string) => Promise<void> | void;
   beforeDelete?: (existing: Record<string, unknown>) => Promise<void> | void;
   /** Chuyển dữ liệu đã kiểm tra thành dữ liệu ghi Prisma (vd: quan hệ nhiều-nhiều) */
@@ -95,11 +97,11 @@ export const CATALOGS: Record<string, Cfg> = {
   documentTypes: {
     label: "Loại hồ sơ",
     model: () => m(prisma.documentType),
-    schema: z.object({ code, name: str(300), departmentId: optId, description: optStr(), active: z.boolean().default(true) }),
-    include: { createdBy: { select: { id: true, fullName: true } }, department: { select: { id: true, name: true } }, _count: { select: { documents: true } } },
+    schema: z.object({ code, name: str(300), departmentIds: z.array(z.string().min(1)).default([]), description: optStr(), active: z.boolean().default(true) }),
+    include: { createdBy: { select: { id: true, fullName: true } }, _count: { select: { documents: true } } },
     orderBy: { code: "asc" },
     search: ["code", "name"],
-    filterKeys: ["departmentId"],
+    arrayFilterKeys: ["departmentIds"],
   },
   departments: {
     label: "Bộ phận",
@@ -237,6 +239,7 @@ export async function listCatalog(entity: string, params: URLSearchParams) {
   if (q && c.search) where.OR = c.search.map((f) => ({ [f]: { contains: q, mode: "insensitive" } }));
   if (params.get("active") === "true") where.active = true;
   for (const k of c.filterKeys ?? []) if (params.get(k)) where[k] = params.get(k);
+  for (const k of c.arrayFilterKeys ?? []) if (params.get(k)) where[k] = { has: params.get(k) };
   const rows = (await c.model().findMany({ where, include: c.include, orderBy: c.orderBy })) as Record<string, unknown>[];
   return c.sort ? rows.sort(c.sort) : rows;
 }
