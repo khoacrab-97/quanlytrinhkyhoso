@@ -224,7 +224,9 @@ export async function performAction(documentId: string, request: ActionInput, ac
       if (replacing && NO_WITHDRAW_STAGES.includes(doc.status.code) && actor.role !== "ADMIN") {
         throw new AppErrorLite(409, noWithdrawMessage(doc.status.name));
       }
-      if (!actionFits(input.action, doc.status) && !replacing) {
+      // Lãnh đạo đã ký, in phiếu trình ký lại (yếu tố khách quan): hồ sơ mở lại, trình lần tiếp theo
+      const resigning = input.action === "submit" && !!input.withdrawPending && doc.status.code === STATUS.CEO_SIGNED;
+      if (!actionFits(input.action, doc.status) && !replacing && !resigning) {
         throw new AppErrorLite(409, input.action === "return"
           ? "Chỉ ghi nhận trả về khi hồ sơ đang ở giai đoạn Ban kiểm soát"
           : `Không thể thực hiện thao tác này khi hồ sơ đang ở trạng thái "${doc.status.name}"`);
@@ -266,7 +268,7 @@ export async function performAction(documentId: string, request: ActionInput, ac
       switch (input.action) {
         case "submit": {
           const isResubmit = doc.submissionCount > 0;
-          if (replacing) {
+          if (replacing || resigning) {
             await tx.documentSubmission.updateMany({ where: { documentId: doc.id, result: "PENDING" }, data: { result: "WITHDRAWN", resultAt: at } });
           }
           const round = doc.submissionCount + 1;
@@ -296,6 +298,8 @@ export async function performAction(documentId: string, request: ActionInput, ac
             currentHolderId: null,
             currentDepartmentId: doc.departmentId,
             currentHolderNote: firstStep,
+            // Hồ sơ đã ký mở lại: ngày ký / hoàn thành ghi lại khi Lãnh đạo ký lần này (lần ký trước còn trong lịch sử các lần trình)
+            ...(resigning ? { approvedAt: null, completedAt: null } : {}),
           });
           summary = `${isResubmit ? "In ký lại" : "In phiếu"} - nộp trình lần ${round} → ${firstStep}`;
           await addActivity(tx, {
@@ -513,7 +517,7 @@ export async function performAction(documentId: string, request: ActionInput, ac
 
 /**
  * Hoàn về soạn phiếu: bỏ lần nộp trình gần nhất khi hồ sơ chưa tới Ban kiểm soát, như chưa in nộp.
- * Hồ sơ về trạng thái trước lúc in (Đang soạn / BKS trả về / lần trình đang chờ trước đó), số lần trình giảm 1,
+ * Hồ sơ về trạng thái trước lúc in (Đang soạn / BKS trả về / Lãnh đạo đã ký / lần trình đang chờ trước đó), số lần trình giảm 1,
  * lần trả đã đóng khi in ký lại được mở lại. Mốc giai đoạn của lần nộp bị bỏ để theo dõi, thống kê không lệch;
  * lịch sử trạng thái + nhật ký vẫn ghi lại việc hoàn về.
  * submittedAt: lúc in của phiếu, phải trùng lần nộp gần nhất. onTx: mở khóa phiếu trong cùng giao dịch.
@@ -554,6 +558,10 @@ export async function undoLastSubmission(documentId: string, submittedAt: Date, 
     // (đã Đổi trạng thái về Đang soạn: bước hiện tại đã mở sẵn, không mở lại bước cũ)
     if (!stalePreparing) await tx.documentActivity.updateMany({ where: { documentId, endedAt: sub.submittedAt, startedAt: { lt: sub.submittedAt } }, data: { endedAt: null } });
 
+    // Trước lúc in là Lãnh đạo đã ký: trả lại ngày ký
+    const signedAt = prev.code === STATUS.CEO_SIGNED
+      ? (await tx.documentStatusHistory.findFirst({ where: { documentId, toStatusId: prev.id, changedAt: { lt: sub.submittedAt } }, orderBy: { changedAt: "desc" } }))?.changedAt ?? null
+      : null;
     const prevIdx = stageIndex(prev.code);
     const summary = `Hoàn về soạn phiếu: bỏ lần nộp trình ${sub.round}, "${doc.status.name}" → "${prev.name}"`;
     await addActivity(tx, { documentId, type: "STATUS_CHANGE", actorId: actor.id, departmentId: actor.departmentId, statusId: prev.id, at, content: summary, instant: true });
@@ -565,6 +573,7 @@ export async function undoLastSubmission(documentId: string, submittedAt: Date, 
         submissionCount: sub.round - 1,
         lastSubmittedAt: prevSub?.submittedAt ?? null,
         firstSubmittedAt: prevSub ? doc.firstSubmittedAt : null,
+        ...(signedAt ? { approvedAt: signedAt, completedAt: signedAt } : {}),
         lastActivityAt: at,
         currentHolderId: prevIdx >= 0 ? null : doc.preparerId,
         currentDepartmentId: doc.departmentId,

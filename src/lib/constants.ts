@@ -24,10 +24,10 @@ export const STATUS_ROW_BG: Record<string, string> = {
   [STATUS.CEO_SIGNED]: "bg-[color-mix(in_oklab,var(--color-green-100)_60%,white)] hover:bg-green-200",
 };
 
-/** Từ Ban kiểm soát trở đi người lập không được rút hồ sơ về trình lại; chỉ khi BKS trả về mới trình ký lại */
+/** Đang ở Ban kiểm soát / chờ Lãnh đạo ký: người lập không được rút hồ sơ về trình lại; chỉ trình ký lại khi BKS trả về hoặc Lãnh đạo đã ký */
 export const NO_WITHDRAW_STAGES: string[] = [STATUS.STAGE_BKS, STATUS.STAGE_CEO];
 export const noWithdrawMessage = (statusName: string) =>
-  `Hồ sơ đang ở bước "${statusName}": người lập không được rút về trình lại. Chỉ khi Ban kiểm soát trả về mới trình ký lại.`;
+  `Hồ sơ đang ở bước "${statusName}": người lập không được rút về trình lại. Chỉ trình ký lại khi Ban kiểm soát trả về hoặc Lãnh đạo đã ký.`;
 
 /**
  * Các giai đoạn cố định sau khi in phiếu. Người lập xác nhận tới giai đoạn nào thì ghi thời điểm lúc xác nhận.

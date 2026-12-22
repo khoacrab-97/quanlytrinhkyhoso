@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "../src/lib/prisma";
-import { confirmPrint, contentSchema, createForm, deleteForm, formatFormCode, resubmitForm, unprintForm, updateForm, updateOtherContent, formState } from "../src/server/signingForms";
+import { confirmPrint, contentSchema, createForm, deleteForm, formatFormCode, listForms, listSchema, resubmitForm, unprintForm, updateForm, updateOtherContent, formState } from "../src/server/signingForms";
 import { performAction } from "../src/server/workflow";
 import { deleteDocument, purgeDeletedDocument, restoreDocument } from "../src/server/documents";
 import { uploadDir } from "../src/server/storage";
@@ -302,6 +302,63 @@ describe("Hoàn về soạn phiếu", () => {
       d = await doc();
       assert.equal(d.submissionCount, 2);
       assert.equal(d.status.code, "STAGE_CHECK");
+    } finally {
+      await prisma.document.delete({ where: { id } }).catch(() => {});
+    }
+  });
+
+  test("Lãnh đạo đã ký vẫn trình ký lại được (yếu tố khách quan): mã .01, trình lần 2, không tính lỗi; hoàn về soạn thì hồ sơ lại là đã ký", async () => {
+    const f = await createForm({ documentId: null, newDocument: newDoc, content, reason: null }, me);
+    const id = f.documentId;
+    await prisma.document.update({ where: { id }, data: { isSample: true } });
+    const doc = () => prisma.document.findUniqueOrThrow({ where: { id }, include: { status: true, submissions: { orderBy: { round: "asc" } }, returns: true } });
+    const listed = async () => (await listForms(me, listSchema.parse({ q: f.code }))).rows.map((r) => r.code);
+    try {
+      await confirmPrint(me, f.id);
+      await performAction(id, { action: "advance", stage: "CEO_SIGNED" }, me);
+      const signed = await doc();
+      assert.equal(signed.status.code, "CEO_SIGNED");
+      const st = await formState(me, await load(f.id));
+      assert.equal(st.canResubmit, true);
+      assert.equal(st.canReprint, false, "phiếu đã ký không in lại");
+      // Chỉ trình lại qua phiếu có lý do, không nộp thẳng
+      await assert.rejects(() => performAction(id, { action: "submit" }, me), /Không thể thực hiện/);
+      await assert.rejects(() => resubmitForm(me, f.id, { reason: "abc" }), /bắt buộc nhập lý do/);
+
+      const f2 = await resubmitForm(me, f.id, { reason: "Khách hàng yêu cầu điều chỉnh khối lượng" });
+      assert.equal(f2.code, `${f.code}.01`);
+      assert.equal(f2.resubmitNo, 1);
+      assert.equal((await doc()).status.code, "CEO_SIGNED", "chưa in thì hồ sơ vẫn là đã ký");
+      assert.deepEqual(await listed(), [f2.code], "danh sách có phiếu đang soạn, không có phiếu đã ký");
+
+      await confirmPrint(me, f2.id);
+      let d = await doc();
+      assert.equal(d.status.code, "STAGE_CHECK");
+      assert.equal(d.submissionCount, 2);
+      assert.equal(d.returnCount, 0);
+      assert.equal(d.returns.length, 0, "không ghi nhận lỗi / lần trả");
+      assert.deepEqual(d.submissions.map((s) => s.result), ["APPROVED", "PENDING"], "lần ký trước giữ nguyên trong lịch sử");
+      assert.equal(d.approvedAt, null);
+      assert.equal(d.completedAt, null);
+
+      await unprintForm(me, f2.id);
+      d = await doc();
+      assert.equal(d.status.code, "CEO_SIGNED");
+      assert.equal(d.submissionCount, 1);
+      assert.equal(d.submissions[0].result, "APPROVED");
+      assert.equal(d.approvedAt?.getTime(), signed.approvedAt?.getTime(), "trả lại ngày ký");
+      assert.equal(d.completedAt?.getTime(), signed.completedAt?.getTime());
+
+      await confirmPrint(me, f2.id);
+      await performAction(id, { action: "advance", stage: "CEO_SIGNED" }, me);
+      d = await doc();
+      assert.equal(d.status.code, "CEO_SIGNED");
+      assert.ok(d.approvedAt!.getTime() > signed.approvedAt!.getTime(), "ngày ký theo lần ký mới");
+      assert.deepEqual(d.submissions.map((s) => s.result), ["APPROVED", "APPROVED"]);
+      // Hồ sơ đã hủy thì không trình ký lại
+      const cancelled = await prisma.documentStatus.findUniqueOrThrow({ where: { code: "CANCELLED" } });
+      await prisma.document.update({ where: { id }, data: { statusId: cancelled.id } });
+      await assert.rejects(() => resubmitForm(me, f2.id, { reason: "Khách hàng yêu cầu điều chỉnh" }), /Không thể trình ký lại/);
     } finally {
       await prisma.document.delete({ where: { id } }).catch(() => {});
     }

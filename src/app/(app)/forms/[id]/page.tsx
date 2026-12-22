@@ -18,7 +18,7 @@ type Data = {
     prints: { id: string; printedAt: string; isReprint: boolean; printedBy: { fullName: string } }[];
     document: { id: string; code: string; title: string; submissionCount: number; returnCount: number; status: { code: string; name: string; color: string } };
   };
-  state: { canEdit: boolean; canEditOther: boolean; canPrint: boolean; canReprint: boolean; canResubmit: boolean; canUnprint: boolean; nextResubmitNo: number; bksReturned: boolean; atBks: boolean };
+  state: { canEdit: boolean; canEditOther: boolean; canPrint: boolean; canReprint: boolean; canResubmit: boolean; canUnprint: boolean; nextResubmitNo: number; bksReturned: boolean; signed: boolean; atBks: boolean };
   versions: { id: string; code: string; resubmitNo: number; status: string; printedAt: string | null; printCount: number }[];
   approval: { waitingFor: string | null; toBks: boolean; canConfirm: boolean; canReturn: boolean; stageTargets: string[] };
   stages: Record<string, { at: string; by: string } | null>;
@@ -45,7 +45,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
   // Từ trang hồ sơ bấm Trình ký lại (?resubmit=1): mở sẵn hộp Trình ký lại một lần
   const autoResubmit = useRef(false);
   useEffect(() => {
-    if (autoResubmit.current || !data?.state.canResubmit || !data.state.bksReturned) return;
+    if (autoResubmit.current || !data?.state.canResubmit || !(data.state.bksReturned || data.state.signed)) return;
     if (new URLSearchParams(window.location.search).get("resubmit") !== "1") return;
     autoResubmit.current = true;
     setResubmitOpen(true);
@@ -171,7 +171,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
               {form.status === "PRINTED" && reprintOk && <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={doPrint}>In lại</Button>}
               {state.canUnprint && <Button variant="secondary" icon={<Undo2 className="h-4 w-4" />} onClick={unprint}>Hoàn về soạn phiếu</Button>}
               {me.role === "ADMIN" && form.status === "PRINTED" && <Button variant="ghost" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={removePrinted}>Xóa phiếu</Button>}
-              {state.canResubmit && state.bksReturned && <Button variant="warning" icon={<RotateCcw className="h-4 w-4" />} onClick={() => setResubmitOpen(true)}>Trình ký lại</Button>}
+              {state.canResubmit && (state.bksReturned || state.signed) && <Button variant="warning" icon={<RotateCcw className="h-4 w-4" />} onClick={() => setResubmitOpen(true)}>Trình ký lại</Button>}
             </div>
           </div>
           {form.status === "DRAFT" && (
@@ -186,7 +186,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
           )}
           {form.status === "PRINTED" && !reprintOk && !state.bksReturned && (
             <p className="mt-3 flex items-center gap-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-              <Lock className="h-4 w-4" /> {state.atBks ? "Hồ sơ đã chuyển sang Ban kiểm soát" : "Không phải phiếu mới nhất hoặc hồ sơ đã kết thúc"} — không được in lại. {state.canResubmit ? "Nếu cần trình lại, bấm \"Trình ký lại\" và ghi rõ lý do." : ""}
+              <Lock className="h-4 w-4" /> {state.atBks ? "Hồ sơ đã chuyển sang Ban kiểm soát" : state.canResubmit && state.signed ? "Lãnh đạo đã ký hồ sơ" : "Không phải phiếu mới nhất hoặc hồ sơ đã kết thúc"} — không được in lại. {state.canResubmit ? "Nếu cần trình lại (vd khách hàng điều chỉnh), bấm \"Trình ký lại\" và ghi rõ lý do." : ""}
             </p>
           )}
         </div>
@@ -284,6 +284,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
             <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
           </Field>
           <p className="text-xs text-slate-500">Hệ thống tạo phiếu mới sao chép nội dung phiếu hiện tại (ngày trình = hôm nay). Bạn có thể sửa trước khi in.</p>
+          {state.signed && <p className="text-xs text-slate-500">Hồ sơ Lãnh đạo đã ký: khi in phiếu mới, hồ sơ được trình lại từ đầu qua các bước xác nhận. Không tính là lỗi hồ sơ.</p>}
         </div>
       </Modal>
       <Modal

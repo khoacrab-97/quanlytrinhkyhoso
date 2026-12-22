@@ -210,16 +210,18 @@ export async function formState(user: CurrentUser, form: Awaited<ReturnType<type
   const closed = CLOSED.includes(form.document.status.category);
   const returned = form.document.status.category === "RETURNED";
   const atBks = NO_WITHDRAW_STAGES.includes(form.document.status.code);
+  // Lãnh đạo đã ký mà phải ký lại vì yếu tố khách quan (vd khách hàng điều chỉnh): vẫn trình ký lại được, không tính lỗi
+  const signed = form.document.status.code === STATUS.CEO_SIGNED;
   return {
     canEdit: handle && form.status === "DRAFT",
     // Phiếu đã in: chỉ được cập nhật ô Nội dung khác (quản lý kiểm tra bổ sung), khi hồ sơ chưa kết thúc
     canEditOther: handle && form.status === "PRINTED" && !closed,
-    canPrint: handle && form.status === "DRAFT" && !closed && !atBks,
+    canPrint: handle && form.status === "DRAFT" && (!closed || signed) && !atBks,
     // Ban kiểm soát đã trả về thì không in lại bản cũ: bắt buộc In ký lại (phiếu mới, có lý do)
     // In lại phiếu mới nhất khi hồ sơ chưa chuyển sang Ban kiểm soát (đang chờ Phụ trách liên quan / Quản lý phòng ban)
     canReprint: handle && form.status === "PRINTED" && latest?.id === form.id && !returned && !closed && !atBks,
-    // Đang ở Ban kiểm soát hoặc chờ Lãnh đạo ký: người lập chưa được trình ký lại (chỉ khi BKS trả về)
-    canResubmit: handle && form.status === "PRINTED" && latest?.id === form.id && !closed && !atBks,
+    // Đang ở Ban kiểm soát hoặc chờ Lãnh đạo ký: người lập chưa được trình ký lại (chỉ khi BKS trả về hoặc Lãnh đạo đã ký)
+    canResubmit: handle && form.status === "PRINTED" && latest?.id === form.id && (!closed || signed) && !atBks,
     nextResubmitNo: form.document.submissionCount,
     // Người tạo phiếu hoàn về soạn phiếu (sửa nội dung) khi hồ sơ chưa tới Ban kiểm soát; lần nộp hiện tại phải từ phiếu này
     canUnprint: form.createdById === user.id && user.role !== "VIEWER" && form.status === "PRINTED" && latest?.id === form.id
@@ -227,6 +229,7 @@ export async function formState(user: CurrentUser, form: Awaited<ReturnType<type
       && !!form.printedAt && form.printedAt.getTime() === form.document.lastSubmittedAt?.getTime(),
     isLatest: latest?.id === form.id,
     bksReturned: returned,
+    signed,
     /** Đang ở Ban kiểm soát hoặc chờ Lãnh đạo ký */
     atBks,
   };
@@ -454,8 +457,12 @@ export const formListInclude = {
 
 export async function listForms(user: CurrentUser, p: z.infer<typeof listSchema>) {
   const where = listWhere(user, p);
-  // Danh sách chỉ phiếu của hồ sơ chưa tới Ban kiểm soát (BKS trả về: quay lại người lập để trình lại); thống kê vẫn tính mọi phiếu
-  const listed: Prisma.SigningFormWhereInput = { AND: [where, { document: { status: { code: { in: [STATUS.PREPARING, STATUS.STAGE_CHECK, STATUS.STAGE_MANAGER, STATUS.BKS_RETURNED] } } } }] };
+  // Danh sách chỉ phiếu của hồ sơ chưa tới Ban kiểm soát (BKS trả về: quay lại người lập để trình lại) và phiếu trình ký lại đang soạn
+  // của hồ sơ Lãnh đạo đã ký; thống kê vẫn tính mọi phiếu
+  const listed: Prisma.SigningFormWhereInput = { AND: [where, { OR: [
+    { document: { status: { code: { in: [STATUS.PREPARING, STATUS.STAGE_CHECK, STATUS.STAGE_MANAGER, STATUS.BKS_RETURNED] } } } },
+    { status: "DRAFT", document: { status: { code: STATUS.CEO_SIGNED } } },
+  ] }] };
   const [total, rows, all] = await Promise.all([
     prisma.signingForm.count({ where: listed }),
     prisma.signingForm.findMany({ where: listed, include: formListInclude, orderBy: [{ createdAt: "desc" }], skip: (p.page - 1) * p.pageSize, take: p.pageSize }),
