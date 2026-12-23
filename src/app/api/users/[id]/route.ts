@@ -2,7 +2,8 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { handler, parseBody, badRequest, notFound, clientIp } from "@/server/api";
 import { audit } from "@/server/audit";
-import { ADMIN_USERNAME, approvalFlags, checkAdminDepartment, resolveDivision, resolveRoleDepartment, userSchema, userSelect } from "@/server/users";
+import { ADMIN_USERNAME } from "@/lib/constants";
+import { approvalFlags, checkAdminDepartment, resolveDivision, resolveRoleDepartment, userSchema, userSelect } from "@/server/users";
 
 async function load(id: string) {
   const u = await prisma.user.findFirst({ where: { id, deletedAt: null } });

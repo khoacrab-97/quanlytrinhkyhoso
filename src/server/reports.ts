@@ -47,15 +47,6 @@ export async function buildReport(type: string, user: CurrentUser, f: Filters): 
               rows: [...data.rows, data.totals],
             },
             {
-              title: "Tổng hợp theo công trình",
-              columns: [
-                { key: "name", label: "Công trình", width: 40 }, { key: "total", label: "Tổng HS", format: "number" }, { key: "completed", label: "Lãnh đạo đã ký", format: "number" },
-                { key: "notCompleted", label: "Chưa xong", format: "number" }, { key: "returnedDocs", label: "HS bị BKS trả", format: "number" },
-                { key: "totalReturns", label: "Số lần BKS trả", format: "number" }, { key: "completionRate", label: "Tỷ lệ Lãnh đạo đã ký", format: "pct" },
-              ],
-              rows: data.byProject,
-            },
-            {
               title: "Tổng hợp theo phòng ban trình ký",
               columns: [
                 { key: "name", label: "Phòng ban", width: 30 }, { key: "total", label: "Tổng HS", format: "number" }, { key: "pending", label: "Đang soạn", format: "number" },

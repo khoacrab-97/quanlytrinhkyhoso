@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { prisma } from "../src/lib/prisma";
 import { createDocument } from "../src/server/documents";
 import { allowedActions, performAction, type Actor } from "../src/server/workflow";
-import { computeKpis } from "../src/server/analytics";
+import { computeKpis, errorAnalytics, reportStaff, reportSummary } from "../src/server/analytics";
+import type { CurrentUser } from "../src/server/session";
 
 let actor: Actor;
 let docId = "";
@@ -151,7 +152,7 @@ describe("Luồng 4 giai đoạn, Ban kiểm soát trả nhiều lần", () => {
         id: true, code: true, title: true, preparedDate: true, firstSubmittedAt: true, lastSubmittedAt: true, approvedAt: true, completedAt: true, returnCount: true, submissionCount: true,
         priority: true, lastActivityAt: true, departmentId: true, preparerId: true, currentHolderNote: true, projectText: true,
         status: { select: { name: true, color: true, category: true, code: true } }, type: { select: { id: true, name: true } },
-        project: { select: { id: true, code: true, name: true } }, department: { select: { id: true, name: true, preparerConfirmMode: true } }, preparer: { select: { id: true, fullName: true } },
+        project: { select: { id: true, code: true, name: true } }, department: { select: { id: true, name: true, preparerConfirmMode: true } }, preparer: { select: { id: true, fullName: true, username: true } },
         currentHolder: { select: { fullName: true } }, currentDepartment: { select: { name: true } },
       },
     });
@@ -162,6 +163,20 @@ describe("Luồng 4 giai đoạn, Ban kiểm soát trả nhiều lần", () => {
     assert.equal(k.resubmissions, 2);
     assert.equal(k.completed, 1);
     assert.equal(k.completionRate, 100);
+  });
+
+  test("báo cáo: không có tổng hợp theo công trình; tài khoản admin không nằm trong thống kê theo người, hồ sơ vẫn được đếm", async () => {
+    const { fullName } = await prisma.user.findUniqueOrThrow({ where: { id: actor.id } });
+    const user = actor as unknown as CurrentUser;
+    const f = { projectId: (await load()).projectId! }; // chỉ hồ sơ test: người lập là admin, bị trả 2 lần
+    const sum = await reportSummary(user, f);
+    assert.equal(sum.kpis.total, 1);
+    assert.equal("byProject" in sum, false);
+    assert.deepEqual((await reportStaff(user, f)).rows.filter((r) => r.name === fullName), []);
+    const e = await errorAnalytics(user, f);
+    assert.equal(e.summary.totalReturns, 2, "tổng số lần trả giữ nguyên");
+    assert.equal(e.byDepartment.length, 1);
+    for (const rows of [e.byPreparer, e.byResponsible, e.recurringOnDoc, e.recurringByPerson]) assert.equal(JSON.stringify(rows).includes(fullName), false);
   });
 
   test("Quản trị viên hoàn lùi bước: từ Lãnh đạo đã ký lùi dần về đầu; BKS trả về lùi lại Ban kiểm soát", async () => {

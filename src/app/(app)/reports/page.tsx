@@ -44,9 +44,6 @@ function Summary({ d }: { d: Any }) {
           footer={d.totals}
         />
       </Card>
-      <Card className="mt-4" title="Tổng hợp theo công trình" bodyClass="p-0">
-        <SimpleTable cols={[{ key: "name", label: "Công trình" }, { key: "total", label: "Tổng", format: "number" }, { key: "completed", label: "Lãnh đạo đã ký", format: "number" }, { key: "notCompleted", label: "Chưa xong", format: "number" }, { key: "returnedDocs", label: "HS bị BKS trả", format: "number" }, { key: "totalReturns", label: "Lần BKS trả", format: "number" }, { key: "completionRate", label: "Tỷ lệ Lãnh đạo ký", format: "pct" }]} rows={d.byProject} />
-      </Card>
       <Card className="mt-4" title="Tổng hợp theo phòng ban trình ký" bodyClass="p-0">
         <SimpleTable cols={[{ key: "name", label: "Phòng ban" }, { key: "total", label: "Tổng HS", format: "number" }, { key: "pending", label: "Đang soạn", format: "number" }, { key: "inReview", label: "Đang trình", format: "number" }, { key: "returnedNow", label: "Chờ in ký lại", format: "number" }, { key: "completed", label: "Lãnh đạo đã ký", format: "number" }, { key: "submissions", label: "Lần in nộp", format: "number" }, { key: "totalReturns", label: "Lần BKS trả", format: "number" }, { key: "returnRate", label: "Tỷ lệ bị trả", format: "pct" }]} rows={d.byDepartment} />
       </Card>

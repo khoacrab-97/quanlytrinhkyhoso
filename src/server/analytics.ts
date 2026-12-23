@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { daysBetween, monthKey, monthLabel, pct, periodKey, periodLabel, round1 } from "@/lib/dates";
 import { documentScopeWhere } from "./scope";
 import type { CurrentUser } from "./session";
-import { STAGES, projectLabel, shownStatus, stageIndex } from "@/lib/constants";
+import { ADMIN_USERNAME, STAGES, projectLabel, shownStatus, stageIndex } from "@/lib/constants";
 
 export const FORMULAS = {
   total: "Số hồ sơ (chưa bị xóa) có ngày lập trong khoảng thời gian và thỏa bộ lọc",
@@ -71,7 +71,7 @@ const docSelect = {
   type: { select: { id: true, name: true } },
   project: { select: { id: true, code: true, name: true } },
   department: { select: { id: true, name: true, preparerConfirmMode: true } },
-  preparer: { select: { id: true, fullName: true } },
+  preparer: { select: { id: true, fullName: true, username: true } },
   currentHolder: { select: { fullName: true } },
   currentDepartment: { select: { name: true } },
 } satisfies Prisma.DocumentSelect;
@@ -243,7 +243,7 @@ export async function errorAnalytics(user: CurrentUser, f: Filters) {
   const returns = await prisma.documentReturn.findMany({
     where: rWhere,
     include: {
-      errors: { include: { category: true, reason: true, responsible: { select: { id: true, fullName: true } } } },
+      errors: { include: { category: true, reason: true, responsible: { select: { id: true, fullName: true, username: true } } } },
       responsible: { select: { id: true, fullName: true } },
       fromDepartment: { select: { name: true } },
     },
@@ -294,8 +294,11 @@ export async function errorAnalytics(user: CurrentUser, f: Filters) {
       docs: new Set(es.map((e) => e.ret.documentId)).size,
     })).sort((a, b) => b.errors - a.errors);
 
-  const byPreparer = dim((e) => e.doc.preparer.fullName);
-  const byResponsible = dim((e) => (e.category.attributable ? e.responsible?.fullName ?? e.doc.preparer.fullName : undefined));
+  // Thống kê theo người: bỏ tài khoản admin (tổng số lần trả / số lỗi vẫn tính đủ)
+  const personName = (u: { fullName: string; username: string }) => (u.username === ADMIN_USERNAME ? undefined : u.fullName);
+  const staffErrors = errors.filter((e) => personName(e.doc.preparer));
+  const byPreparer = dim((e) => personName(e.doc.preparer));
+  const byResponsible = dim((e) => (e.category.attributable ? personName(e.responsible ?? e.doc.preparer) : undefined));
   const byDepartment = dim((e) => e.doc.department.name);
   const byProject = dim((e) => projectLabel(e.doc));
 
@@ -310,11 +313,11 @@ export async function errorAnalytics(user: CurrentUser, f: Filters) {
   });
 
   // Lỗi tái diễn: cùng nguyên nhân lặp lại trên cùng hồ sơ, hoặc lặp lại ≥3 lần với cùng người lập
-  const recurringOnDoc = [...groupCount(errors, (e) => `${e.ret.documentId}|${reasonName(e)}`)]
+  const recurringOnDoc = [...groupCount(staffErrors, (e) => `${e.ret.documentId}|${reasonName(e)}`)]
     .filter(([, es]) => new Set(es.map((e) => e.returnId)).size >= 2)
     .map(([, es]) => ({ docId: es[0].doc.id, code: es[0].doc.code, title: es[0].doc.title, reason: reasonName(es[0]), times: new Set(es.map((e) => e.returnId)).size, preparer: es[0].doc.preparer.fullName }))
     .sort((a, b) => b.times - a.times);
-  const recurringByPerson = [...groupCount(errors.filter((e) => e.category.attributable), (e) => `${e.doc.preparer.fullName}|${reasonName(e)}`)]
+  const recurringByPerson = [...groupCount(staffErrors.filter((e) => e.category.attributable), (e) => `${e.doc.preparer.fullName}|${reasonName(e)}`)]
     .filter(([, es]) => es.length >= 3)
     .map(([k, es]) => ({ person: k.split("|")[0], reason: reasonName(es[0]), category: es[0].category.name, times: es.length, docs: new Set(es.map((e) => e.ret.documentId)).size }))
     .sort((a, b) => b.times - a.times);
@@ -337,10 +340,6 @@ export async function reportSummary(user: CurrentUser, f: Filters) {
     };
   });
   const t = computeKpis(docs);
-  const byProject = [...groupCount(docs, (d) => projectLabel(d))].map(([name, ds]) => {
-    const k2 = computeKpis(ds);
-    return { name, total: k2.total, completed: k2.completed, notCompleted: k2.total - k2.completed - k2.cancelled, returnedDocs: k2.returnedDocs, totalReturns: k2.totalReturns, completionRate: k2.completionRate };
-  }).sort((a, b) => b.total - a.total);
   return {
     kpis: t,
     rows,
@@ -349,7 +348,6 @@ export async function reportSummary(user: CurrentUser, f: Filters) {
       notCompleted: t.total - t.completed - t.cancelled, cancelled: t.cancelled, returnedDocs: t.returnedDocs, totalReturns: t.totalReturns,
       submissions: t.submissions, completionRate: t.completionRate, returnRate: t.returnRate,
     },
-    byProject,
     byDepartment: departmentRows(docs),
     formulas: FORMULAS,
   };
@@ -402,7 +400,7 @@ export async function reportStaff(user: CurrentUser, f: Filters) {
       where: { documentId: { in: ids } },
       select: { id: true, documentId: true, returnedAt: true, fixedAt: true, responsibleId: true, errors: { select: { responsibleId: true, category: { select: { attributable: true } } } } },
     }),
-    prisma.user.findMany({ where: { active: true }, include: { department: true } }),
+    prisma.user.findMany({ where: { active: true, username: { not: ADMIN_USERNAME } }, include: { department: true } }),
   ]);
 
   const rows = users.map((u) => {

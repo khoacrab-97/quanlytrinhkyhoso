@@ -102,6 +102,9 @@ export const ACTIVITY_LABELS: Record<string, string> = {
 
 export const PRIORITY_LABELS: Record<number, string> = { 1: "Gấp", 2: "Bình thường", 3: "Thấp" };
 
+/** Tài khoản admin gốc ("Quản trị hệ thống"): không phải nhân sự, không nằm trong thống kê theo người */
+export const ADMIN_USERNAME = "admin";
+
 /** Tên dự án / công trình của hồ sơ: theo danh mục, hoặc tên nhập tay ngoài danh mục */
 export function projectLabel(d: { project?: { code: string; name: string } | null; projectText?: string | null }) {
   return d.project ? `${d.project.code} - ${d.project.name}` : d.projectText || "—";

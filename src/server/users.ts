@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { badRequest } from "@/server/api";
-import { DELEGABLE_CATALOGS, type DelegableCatalog } from "@/lib/constants";
+import { ADMIN_USERNAME, DELEGABLE_CATALOGS, type DelegableCatalog } from "@/lib/constants";
 import { BKS_DEPARTMENT_CODE } from "@/server/approval";
 
 export type ApprovalRole = "STAFF" | "RELATED" | "DEPT_MANAGER" | "BKS" | "ADMIN";
@@ -30,7 +30,6 @@ export const userSchema = z.object({
 });
 
 /** Tài khoản admin luôn thuộc phòng ban Admin; phòng ban Admin chỉ dành cho tài khoản admin */
-export const ADMIN_USERNAME = "admin";
 export const ADMIN_DEPARTMENT_CODE = "ADMIN";
 
 export async function checkAdminDepartment(username: string, departmentId: string) {
