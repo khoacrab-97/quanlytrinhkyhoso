@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { daysBetween, monthKey, monthLabel, pct, periodKey, periodLabel, round1 } from "@/lib/dates";
 import { documentScopeWhere } from "./scope";
 import type { CurrentUser } from "./session";
-import { ADMIN_USERNAME, STAGES, projectLabel, shownStatus, stageIndex } from "@/lib/constants";
+import { ADMIN_USERNAME, STAGES, shownStatus, stageIndex } from "@/lib/constants";
 
 export const FORMULAS = {
   total: "Số hồ sơ (chưa bị xóa) có ngày lập trong khoảng thời gian và thỏa bộ lọc",
@@ -300,7 +300,6 @@ export async function errorAnalytics(user: CurrentUser, f: Filters) {
   const byPreparer = dim((e) => personName(e.doc.preparer));
   const byResponsible = dim((e) => (e.category.attributable ? personName(e.responsible ?? e.doc.preparer) : undefined));
   const byDepartment = dim((e) => e.doc.department.name);
-  const byProject = dim((e) => projectLabel(e.doc));
 
   const periodKeys = [...new Set(returns.map((r) => periodKey(r.returnedAt, period)))].sort();
   const byPeriod = periodKeys.map((k) => {
@@ -322,7 +321,7 @@ export async function errorAnalytics(user: CurrentUser, f: Filters) {
     .map(([k, es]) => ({ person: k.split("|")[0], reason: reasonName(es[0]), category: es[0].category.name, times: es.length, docs: new Set(es.map((e) => e.ret.documentId)).size }))
     .sort((a, b) => b.times - a.times);
 
-  return { summary, byCategory, topReasons, byPreparer, byResponsible, byDepartment, byProject, byPeriod, recurringOnDoc, recurringByPerson, formulas: FORMULAS };
+  return { summary, byCategory, topReasons, byPreparer, byResponsible, byDepartment, byPeriod, recurringOnDoc, recurringByPerson, formulas: FORMULAS };
 }
 
 // ---------------------------------------------------------------- BÁO CÁO

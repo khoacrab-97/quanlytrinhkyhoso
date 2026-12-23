@@ -48,7 +48,6 @@ export function ErrorAnalysis({ data }: { data: ErrorData }) {
         <Card title="Theo người lập hồ sơ" subtitle="Tham khảo — xem thêm cột 'theo người chịu trách nhiệm'" bodyClass="p-0"><SimpleTable cols={dimCols("Người lập")} rows={data.byPreparer} maxH={320} /></Card>
         <Card title="Theo người chịu trách nhiệm (chỉ lỗi có tính trách nhiệm)" bodyClass="p-0"><SimpleTable cols={dimCols("Người chịu trách nhiệm")} rows={data.byResponsible} maxH={320} /></Card>
         <Card title="Theo bộ phận" bodyClass="p-0"><SimpleTable cols={dimCols("Bộ phận")} rows={data.byDepartment} maxH={320} /></Card>
-        <Card title="Theo công trình" bodyClass="p-0"><SimpleTable cols={dimCols("Công trình")} rows={data.byProject} maxH={320} /></Card>
         <Card title="Lỗi tái diễn trên cùng hồ sơ" subtitle="Cùng một lỗi lặp lại ở nhiều lần trả của một hồ sơ" bodyClass="p-0">
           <SimpleTable
             cols={[{ key: "code", label: "Mã HS", render: (r) => <Link className="font-semibold text-brand-600 hover:underline" href={`/documents/${r.docId}`}>{String(r.code)}</Link> }, { key: "reason", label: "Lỗi" }, { key: "times", label: "Số lần", format: "number" }, { key: "preparer", label: "Người lập" }]}
@@ -56,7 +55,7 @@ export function ErrorAnalysis({ data }: { data: ErrorData }) {
             maxH={320}
           />
         </Card>
-        <Card title="Lỗi lặp lại theo người lập (≥3 lần)" subtitle="Gợi ý nhu cầu đào tạo / chuẩn hóa biểu mẫu" bodyClass="p-0">
+        <Card title="Lỗi lặp lại theo người lập (≥3 lần)" subtitle="Gợi ý nhu cầu đào tạo / chuẩn hóa biểu mẫu" bodyClass="p-0" className="xl:col-span-2">
           <SimpleTable cols={[{ key: "person", label: "Người lập" }, { key: "reason", label: "Lỗi" }, { key: "category", label: "Nhóm" }, { key: "times", label: "Số lần", format: "number" }, { key: "docs", label: "Số HS", format: "number" }]} rows={data.recurringByPerson} maxH={320} />
         </Card>
       </div>
