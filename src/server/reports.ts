@@ -15,7 +15,6 @@ export const REPORT_TITLES: Record<string, string> = {
 async function describeFilters(f: Filters) {
   const parts: string[] = [];
   if (f.from || f.to) parts.push(`Thời gian: ${f.from ? fmtDate(f.from) : "…"} – ${f.to ? fmtDate(f.to) : "nay"}`);
-  if (f.projectId) parts.push(`Công trình: ${(await prisma.project.findUnique({ where: { id: f.projectId } }))?.name ?? ""}`);
   if (f.departmentId) parts.push(`Bộ phận: ${(await prisma.department.findUnique({ where: { id: f.departmentId } }))?.name ?? ""}`);
   if (f.typeId) parts.push(`Loại: ${(await prisma.documentType.findUnique({ where: { id: f.typeId } }))?.name ?? ""}`);
   if (f.personId) parts.push(`Nhân sự: ${(await prisma.user.findUnique({ where: { id: f.personId } }))?.fullName ?? ""}`);

@@ -32,7 +32,6 @@ export const FORMULAS = {
 export const filterSchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
-  projectId: z.string().optional(),
   departmentId: z.string().optional(),
   personId: z.string().optional(),
   typeId: z.string().optional(),
@@ -52,7 +51,6 @@ function endOfDay(s: string) {
 
 function docWhere(user: CurrentUser, f: Filters, withDate = true): Prisma.DocumentWhereInput {
   const and: Prisma.DocumentWhereInput[] = [documentScopeWhere(user)];
-  if (f.projectId) and.push({ projectId: f.projectId });
   if (f.departmentId) and.push({ departmentId: f.departmentId });
   if (f.typeId) and.push({ typeId: f.typeId });
   if (f.statusId) and.push({ statusId: f.statusId });
@@ -195,15 +193,6 @@ export async function dashboard(user: CurrentUser, f: Filters) {
     avgDays: avg(ds.map(processingDays).filter((x): x is number => x !== null)),
   })).sort((a, b) => b.total - a.total);
 
-  const byProject = [...groupCount(docs, (d) => d.project?.id ?? `#${d.projectText ?? ""}`)].map(([, ds]) => ({
-    code: ds[0].project?.code ?? ds[0].projectText ?? "—",
-    name: ds[0].project?.name ?? ds[0].projectText ?? "—",
-    total: ds.length,
-    completed: ds.filter((d) => d.status.category === "COMPLETED").length,
-    inProgress: ds.filter((d) => !["COMPLETED", "CANCELLED"].includes(d.status.category)).length,
-    returns: ds.reduce((a, d) => a + d.returnCount, 0),
-  })).sort((a, b) => b.total - a.total);
-
   const errorGroups = new Map<string, number>();
   for (const r of returns) for (const e of r.errors) errorGroups.set(e.category.name, (errorGroups.get(e.category.name) ?? 0) + 1);
 
@@ -224,7 +213,6 @@ export async function dashboard(user: CurrentUser, f: Filters) {
     processingMonthly,
     byStatus: [...statusMap.values()].sort((a, b) => b.value - a.value),
     byType,
-    byProject,
     byDepartment: departmentRows(docs),
     errorGroups: [...errorGroups].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
     waitingReprint,

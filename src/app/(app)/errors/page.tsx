@@ -18,7 +18,7 @@ export default function ErrorsPage() {
         subtitle="Thời gian lọc theo ngày bị trả. Phân biệt rõ số hồ sơ bị trả và tổng số lần trả; một lần trả có thể có nhiều lỗi."
         actions={<Link href="/catalogs?tab=errorReasons" className="text-sm font-medium text-brand-600 hover:underline">Danh mục nhóm lỗi / nguyên nhân →</Link>}
       />
-      <FilterBar value={f} onChange={setF} show={["projectId", "departmentId", "personId", "typeId", "period", "sample"]} />
+      <FilterBar value={f} onChange={setF} show={["departmentId", "personId", "typeId", "period", "sample"]} />
       <ErrorBox error={error} />
       {isLoading && !data ? <Spinner /> : data && <ErrorAnalysis data={data} />}
     </div>

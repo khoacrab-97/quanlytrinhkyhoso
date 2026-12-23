@@ -148,7 +148,7 @@ export default function ReportsPage() {
         }
       />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
-      <FilterBar value={f} onChange={setF} show={["projectId", "departmentId", "personId", "typeId", "period", "sample"]} />
+      <FilterBar value={f} onChange={setF} show={["departmentId", "personId", "typeId", "period", "sample"]} />
       <ErrorBox error={error} />
       {isLoading && !data ? <Spinner /> : data && (
         <>

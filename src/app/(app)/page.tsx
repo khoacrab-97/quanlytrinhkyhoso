@@ -17,7 +17,6 @@ type Dash = {
   processingMonthly: { label: string; avgDays: number | null; count: number }[];
   byStatus: { name: string; color: string; value: number }[];
   byType: { name: string; total: number; completed: number; returned: number; avgDays: number | null }[];
-  byProject: { code: string; name: string; total: number; completed: number; inProgress: number; returns: number }[];
   byDepartment: { name: string; total: number; pending: number; inReview: number; returnedNow: number; completed: number; submissions: number; resubmissions: number; totalReturns: number; returnRate: number }[];
   errorGroups: { name: string; value: number }[];
   waitingReprint: { id: string; code: string; title: string; project: string; department: string; status: { name: string; color: string }; returnedAt: string; returnCount: number; submissionCount: number; preparer: string }[];
@@ -31,7 +30,7 @@ export default function DashboardPage() {
   const query = qs({ from: range.from, to: range.to, ...f });
   const { data, error, isLoading } = useApi<Dash>(`/api/dashboard${query}`);
   const k = data?.kpis;
-  const go = (extra: Record<string, string>) => router.push(`/documents${qs({ from: range.from, to: range.to, projectId: f.projectId, departmentId: f.departmentId, typeId: f.typeId, ...extra })}`);
+  const go = (extra: Record<string, string>) => router.push(`/documents${qs({ from: range.from, to: range.to, departmentId: f.departmentId, typeId: f.typeId, ...extra })}`);
 
   return (
     <div>
@@ -78,18 +77,11 @@ export default function DashboardPage() {
                 </table>
               </div>
             </Card>
-            <Card title="Hồ sơ theo loại hồ sơ" className="xl:col-span-2">
+            <Card title="Hồ sơ theo loại hồ sơ" className="xl:col-span-3">
               <BarBox data={data.byType} x="name" horizontal height={Math.max(220, data.byType.length * 34)} series={[
                 { key: "completed", label: "Lãnh đạo đã ký", color: "#16a34a", stack: "a" },
                 { key: "total", label: "Tổng", color: "#2f6aa8" },
                 { key: "returned", label: "Từng bị BKS trả", color: "#ef4444" },
-              ]} />
-            </Card>
-            <Card title="Hồ sơ theo công trình">
-              <BarBox data={data.byProject} x="code" series={[
-                { key: "completed", label: "Lãnh đạo đã ký", color: "#16a34a", stack: "s" },
-                { key: "inProgress", label: "Đang xử lý", color: "#2f6aa8", stack: "s" },
-                { key: "returns", label: "Lần BKS trả", color: "#ef4444" },
               ]} />
             </Card>
             <Card title="Ban kiểm soát trả về theo tháng" subtitle="Phân biệt số lần trả và số hồ sơ bị trả">
