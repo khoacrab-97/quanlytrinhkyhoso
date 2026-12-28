@@ -5,7 +5,7 @@ import { use, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, CheckCircle2, CircleDot, Clock, Copy, Download, Eye, FileUp, MapPin, Paperclip, Pencil, Printer, RotateCcw, Send, Trash2, Undo2, Wrench,
 } from "lucide-react";
-import { api, useApi } from "@/lib/client";
+import { api, AUTO_REFRESH, isTemporaryError, useApi } from "@/lib/client";
 import { daysBetween, fmtDate, fmtDateTime, round1 } from "@/lib/dates";
 import { ACTIVITY_LABELS, FIX_STATUS_LABELS, PRIORITY_LABELS, STAGE_CONFIRM_LABEL, STATUS, TO_BKS, projectLabel, stageIndex } from "@/lib/constants";
 import { ActionDialog, ACTION_META } from "@/components/ActionDialog";
@@ -176,13 +176,14 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
   const me = useMe();
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
-  const { data, error, mutate } = useApi<{ doc: Any; perms: Record<string, boolean>; actions: string[]; approval: { waitingFor: string | null; toBks: boolean; canConfirm: boolean; canReturn: boolean; stageTargets: string[] } }>(`/api/documents/${id}`);
-  const { data: lkUsers } = useApi<Any>("/api/lookups");
-  const [tab, setTab] = useState("timeline");
   const [action, setAction] = useState<string | null>(null);
   const [editRet, setEditRet] = useState<Any>(null);
+  // Đang mở hộp thoại thì không tự cập nhật: hồ sơ đổi giữa chừng sẽ xóa chữ đang gõ và đổi bước đang xác nhận
+  const { data, error, mutate } = useApi<{ doc: Any; perms: Record<string, boolean>; actions: string[]; approval: { waitingFor: string | null; toBks: boolean; canConfirm: boolean; canReturn: boolean; stageTargets: string[] } }>(`/api/documents/${id}`, action || editRet ? undefined : AUTO_REFRESH);
+  const { data: lkUsers } = useApi<Any>("/api/lookups");
+  const [tab, setTab] = useState("timeline");
 
-  if (error) return <ErrorBox error={error} />;
+  if (error && !(data && isTemporaryError(error))) return <ErrorBox error={error} />;
   if (!data) return <Spinner />;
   const { doc, perms, actions, approval } = data;
   // Mốc từng giai đoạn của lần nộp hiện tại (ghi nhận lúc người lập bấm xác nhận)

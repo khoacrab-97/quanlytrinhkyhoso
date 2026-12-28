@@ -27,6 +27,12 @@ export function useApi<T>(url: string | null, opts?: SWRConfiguration) {
   return useSWR<T>(url, (u: string) => api<T>(u), { revalidateOnFocus: false, keepPreviousData: true, ...opts });
 }
 
+/** Trang xem hồ sơ: tự tải lại dữ liệu mỗi 3 phút khi tab đang mở, và khi quay lại tab sau hơn 3 phút */
+export const AUTO_REFRESH: SWRConfiguration = { refreshInterval: 180_000, revalidateOnFocus: true, focusThrottleInterval: 180_000 };
+
+/** Mất mạng / máy chủ đang khởi động lại: giữ nội dung đang xem, SWR tự thử lại */
+export const isTemporaryError = (e: unknown) => !(e instanceof ApiError) || e.status >= 500;
+
 /** Tạo query string, bỏ các giá trị rỗng */
 export function qs(params: Record<string, unknown>) {
   const sp = new URLSearchParams();

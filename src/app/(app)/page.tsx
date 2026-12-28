@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CheckCircle2, FileStack, FileSignature, Hourglass, Percent, Printer, Timer, Undo2 } from "lucide-react";
-import { qs, useApi } from "@/lib/client";
+import { AUTO_REFRESH, qs, useApi } from "@/lib/client";
 import { fmtDate, fmtDateTime } from "@/lib/dates";
 import { useRange } from "@/components/AppShell";
 import { FilterBar, type AnalyticsFilters } from "@/components/FilterBar";
@@ -28,7 +28,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [f, setF] = useState<AnalyticsFilters>({});
   const query = qs({ from: range.from, to: range.to, ...f });
-  const { data, error, isLoading } = useApi<Dash>(`/api/dashboard${query}`);
+  const { data, error, isLoading } = useApi<Dash>(`/api/dashboard${query}`, AUTO_REFRESH);
   const k = data?.kpis;
   const go = (extra: Record<string, string>) => router.push(`/documents${qs({ from: range.from, to: range.to, departmentId: f.departmentId, typeId: f.typeId, ...extra })}`);
 

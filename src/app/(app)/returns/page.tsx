@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import { ChevronDown, ChevronRight, Paperclip } from "lucide-react";
-import { qs, useApi, useLookups } from "@/lib/client";
+import { AUTO_REFRESH, qs, useApi, useLookups } from "@/lib/client";
 import { fmtDate, fmtDateTime } from "@/lib/dates";
 import { useRange } from "@/components/AppShell";
 import { Badge, Button, Card, ErrorBox, KpiCard, PageHeader, Pagination, Select, StatusBadge } from "@/components/ui";
@@ -27,6 +27,7 @@ export default function ReturnsPage() {
   const set = (k: string, v: string) => { setF((x) => ({ ...x, [k]: v })); setPage(1); };
   const { data, error } = useApi<{ total: number; rows: Ret[]; stats: Record<string, number>; distinctDocs: number }>(
     `/api/returns${qs({ ...f, from: range.from, to: range.to, page, pageSize })}`,
+    AUTO_REFRESH,
   );
   const cat = lk?.errorCategories.find((c) => c.id === f.categoryId);
   const st = data?.stats ?? {};

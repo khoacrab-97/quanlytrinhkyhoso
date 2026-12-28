@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { FileSpreadsheet, Plus } from "lucide-react";
-import { download, qs, useApi, useLookups } from "@/lib/client";
+import { AUTO_REFRESH, download, qs, useApi, useLookups } from "@/lib/client";
 import { fmtDate, fmtDateTime } from "@/lib/dates";
 import { useCan, useRange } from "@/components/AppShell";
 import { Badge, Button, Card, ErrorBox, KpiCard, PageHeader, Pagination, Select, StatusBadge, useToast } from "@/components/ui";
@@ -50,7 +50,7 @@ export default function FormsPage() {
   const [page, setPage] = useState(1);
   const set = (k: string, v: string) => { setF((x) => ({ ...x, [k]: v })); setPage(1); };
   const query = { ...f, from: range.from, to: range.to };
-  const { data, error } = useApi<Res>(`/api/signing-forms${qs({ ...query, page, pageSize: 20 })}`);
+  const { data, error } = useApi<Res>(`/api/signing-forms${qs({ ...query, page, pageSize: 20 })}`, AUTO_REFRESH);
   const s = data?.stats;
 
   return (

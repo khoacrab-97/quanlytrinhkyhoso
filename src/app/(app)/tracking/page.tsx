@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CheckCircle2, Printer, Undo2 } from "lucide-react";
-import { qs, useApi, useLookups } from "@/lib/client";
+import { AUTO_REFRESH, qs, useApi, useLookups } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
 import { MINE_ROW, STAGE_CONFIRM_LABEL, STAGES, STATUS, STATUS_ROW_BG, TO_BKS } from "@/lib/constants";
 import { isPlainStaff } from "@/lib/permissions";
@@ -40,7 +40,7 @@ export default function TrackingPage() {
   const [page, setPage] = useState(1);
   const [act, setAct] = useState<{ action: string; doc: ActionDoc; toBks?: boolean } | null>(null);
   const set = (k: string, v: string) => { setF((x) => ({ ...x, [k]: v })); setPage(1); };
-  const { data, error, mutate } = useApi<Res>(`/api/tracking${qs({ ...f, view, page, pageSize: 30 })}`);
+  const { data, error, mutate } = useApi<Res>(`/api/tracking${qs({ ...f, view, page, pageSize: 30 })}`, AUTO_REFRESH);
   const statuses = lk?.statuses ?? [];
   const byCode = (code: string) => statuses.find((s) => s.code === code);
   const quick = [STATUS.PREPARING, ...STAGES.map((s) => s.code), STATUS.BKS_RETURNED].map(byCode).filter(Boolean) as { id: string; name: string; code: string }[];

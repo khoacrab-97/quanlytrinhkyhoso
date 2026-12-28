@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { Copy, Download, Eye, FileSpreadsheet, Filter, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
-import { api, download, qs, useApi, useLookups } from "@/lib/client";
+import { api, AUTO_REFRESH, download, qs, useApi, useLookups } from "@/lib/client";
 import { fmtDate } from "@/lib/dates";
 import { MINE_ROW, PRIORITY_LABELS, STATUS, STATUS_ROW_BG } from "@/lib/constants";
 import { isPlainStaff } from "@/lib/permissions";
@@ -110,7 +110,7 @@ function DocumentsInner() {
   const admin = me.role === "ADMIN";
   const scope = admin || params.all === "1" ? {} : { mine: "1" };
   const listUrl = `/api/documents${qs({ ...params, ...scope, page, pageSize, sort, dir })}`;
-  const { data, error, isLoading, mutate } = useApi<{ total: number; rows: Row[] }>(listUrl);
+  const { data, error, isLoading, mutate } = useApi<{ total: number; rows: Row[] }>(listUrl, AUTO_REFRESH);
   const activeFilters = FILTER_KEYS.filter((k) => params[k]);
 
   // Sao chép (hồ sơ Lãnh đạo đã ký): sang tạo phiếu mới, nội dung giữ nguyên, ngày trình ký hôm nay, mã mới

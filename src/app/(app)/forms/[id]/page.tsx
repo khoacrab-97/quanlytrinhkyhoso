@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, Lock, Pencil, Printer, RotateCcw, Trash2, Undo2 } from "lucide-react";
-import { api, useApi } from "@/lib/client";
+import { api, AUTO_REFRESH, isTemporaryError, useApi } from "@/lib/client";
 import { fmtDateTime } from "@/lib/dates";
 import { STAGE_CONFIRM_LABEL, STAGES, stageIndex, TO_BKS } from "@/lib/constants";
 import { ActionDialog, type ActionDoc } from "@/components/ActionDialog";
@@ -33,7 +33,6 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
   const toast = useToast();
   const me = useMe();
   const { confirm, dialog } = useConfirm();
-  const { data, error, mutate } = useApi<Data>(`/api/signing-forms/${id}`);
   const [askPrinted, setAskPrinted] = useState(false);
   const [resubmitOpen, setResubmitOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -42,6 +41,8 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
   const [busy, setBusy] = useState(false);
   // Xác nhận giai đoạn / trả về / đổi trạng thái ngay trên trang phiếu
   const [act, setAct] = useState<{ action: string; doc: ActionDoc } | null>(null);
+  // Đang mở hộp thoại thì không tự cập nhật, để phiếu không đổi giữa chừng
+  const { data, error, mutate } = useApi<Data>(`/api/signing-forms/${id}`, act || askPrinted || resubmitOpen || other !== null ? undefined : AUTO_REFRESH);
   // Từ trang hồ sơ bấm Trình ký lại (?resubmit=1): mở sẵn hộp Trình ký lại một lần
   const autoResubmit = useRef(false);
   useEffect(() => {
@@ -51,7 +52,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
     setResubmitOpen(true);
   }, [data]);
 
-  if (error) return <ErrorBox error={error} />;
+  if (error && !(data && isTemporaryError(error))) return <ErrorBox error={error} />;
   if (!data) return <Spinner />;
   const { form, state, versions, approval, stages } = data;
   const cur = stageIndex(form.document.status.code);
