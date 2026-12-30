@@ -14,7 +14,7 @@ export type SheetContent = {
   managerName: string;
   /** Người lập là Phụ trách liên quan: ô Phụ trách liên quan để trống */
   noRelatedSign?: boolean;
-  /** Hồ sơ gấp: in dấu mộc ở ô trống cạnh ô Quản lý phòng ban */
+  /** Hồ sơ gấp: in dấu mộc ở góc trên bên phải phiếu */
   urgent?: boolean;
 };
 
@@ -37,11 +37,12 @@ function Cell({ children, span, h, center, bold, valign = "middle" }: { children
   );
 }
 
-/** Dấu mộc "HỒ SƠ GẤP" (vẽ bằng nét nên in ra được cả khi trình duyệt tắt in màu nền) */
+/** Dấu mộc "HỒ SƠ GẤP" (vẽ bằng nét nên in ra được cả khi trình duyệt tắt in màu nền).
+ *  Đặt ở góc trên bên phải, đè lên viền bảng; hàng Tên hồ sơ chừa chỗ để dấu không che chữ */
 function UrgentStamp() {
   return (
-    <svg viewBox="0 0 200 200" role="img" aria-label="Hồ sơ gấp" style={{ display: "block", width: "29mm", height: "29mm", margin: "0 auto" }}>
-      <g fill="none" stroke="#12384a" strokeWidth="4">
+    <svg viewBox="0 0 200 200" role="img" aria-label="Hồ sơ gấp" style={{ position: "absolute", right: "2mm", top: "-6mm", width: "21mm", height: "21mm" }}>
+      <g fill="#fff" stroke="#12384a" strokeWidth="4">
         <circle cx="100" cy="100" r="97" />
         <circle cx="100" cy="100" r="89" />
       </g>
@@ -60,7 +61,8 @@ export function SigningSheet({ c, resubmitNo, reason, code, locked, footer }: { 
       <div className="sheet-body">
         {code && <div style={{ fontSize: "9pt", fontWeight: 700, marginBottom: "1mm" }}>Mã phiếu: {code}</div>}
         {/* Khung ngoài nét đôi: viền mảnh bên ngoài, viền đậm sát bảng */}
-        <div style={{ border: b, padding: "0.5mm" }}>
+        <div style={{ position: "relative", border: b, padding: "0.5mm" }}>
+        {c.urgent && <UrgentStamp />}
         <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", border: "2px solid #000" }}>
           <colgroup>
             <col style={{ width: "21.3%" }} />
@@ -70,8 +72,8 @@ export function SigningSheet({ c, resubmitNo, reason, code, locked, footer }: { 
           </colgroup>
           <tbody>
             <tr>
-              <Cell h={8.9} bold>Tên hồ sơ/ Loại hồ sơ</Cell>
-              <Cell span={3} bold><span style={{ whiteSpace: "pre-line" }}>: {c.docTitle || DOTS}</span></Cell>
+              <Cell h={c.urgent ? 15.5 : 8.9} bold>Tên hồ sơ/ Loại hồ sơ</Cell>
+              <Cell span={3} bold><div style={{ whiteSpace: "pre-line", paddingRight: c.urgent ? "24mm" : undefined }}>: {c.docTitle || DOTS}</div></Cell>
             </tr>
             <tr>
               <Cell h={7.5}>Dự án/ Công trình</Cell>
@@ -112,7 +114,7 @@ export function SigningSheet({ c, resubmitNo, reason, code, locked, footer }: { 
               <Cell h={32} center bold valign="bottom">{c.preparerName || DOTS}</Cell>
               <Cell center bold valign="bottom">{c.noRelatedSign ? "" : c.relatedPersonName || DOTS}</Cell>
               <Cell center bold valign="bottom">{c.managerName || DOTS}</Cell>
-              <Cell center>{c.urgent && <UrgentStamp />}</Cell>
+              <Cell center />
             </tr>
             <tr>
               <Cell h={4.9} center>Ngày trả hồ sơ</Cell>
