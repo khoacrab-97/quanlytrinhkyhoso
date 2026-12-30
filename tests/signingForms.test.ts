@@ -66,6 +66,26 @@ describe("Phiếu trình ký", () => {
     await assert.rejects(() => updateOtherContent(me, formId, "x"), /Phiếu chưa in/);
   });
 
+  test("hồ sơ gấp: mức ưu tiên hồ sơ theo ô tích trên phiếu, trình ký lại giữ dấu gấp", async () => {
+    const f = await createForm({ documentId: null, newDocument: newDoc, content: { ...content, urgent: true }, reason: null }, me);
+    try {
+      const priority = async () => (await load(f.id)).document.priority;
+      assert.equal(await priority(), 1);
+      await updateForm(me, f.id, { content: { ...content, urgent: false } });
+      assert.equal(await priority(), 2);
+      await updateForm(me, f.id, { content: contentSchema.parse({ ...content, urgent: true }) });
+      assert.equal(await priority(), 1);
+      await updateForm(me, f.id, { content }); // phiếu cũ chưa có ô Hồ sơ gấp
+      assert.equal(await priority(), 1);
+      await updateForm(me, f.id, { content: { ...content, urgent: true } });
+      await confirmPrint(me, f.id);
+      const r = await resubmitForm(me, f.id, { reason: "Trình lại hồ sơ gấp" });
+      assert.equal((r.content as { urgent?: boolean }).urgent, true);
+    } finally {
+      await prisma.document.delete({ where: { id: f.documentId } });
+    }
+  });
+
   test("không được trình ký lại khi chưa in", async () => {
     await assert.rejects(() => resubmitForm(me, formId, { reason: "Lý do bất kỳ" }), /Không thể trình ký lại/);
   });

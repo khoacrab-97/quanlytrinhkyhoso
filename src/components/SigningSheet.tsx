@@ -14,6 +14,8 @@ export type SheetContent = {
   managerName: string;
   /** Người lập là Phụ trách liên quan: ô Phụ trách liên quan để trống */
   noRelatedSign?: boolean;
+  /** Hồ sơ gấp: in dấu mộc ở ô trống cạnh ô Quản lý phòng ban */
+  urgent?: boolean;
 };
 
 const DOTS = "……………………";
@@ -32,6 +34,22 @@ function Cell({ children, span, h, center, bold, valign = "middle" }: { children
     >
       {children}
     </td>
+  );
+}
+
+/** Dấu mộc "HỒ SƠ GẤP" (vẽ bằng nét nên in ra được cả khi trình duyệt tắt in màu nền) */
+function UrgentStamp() {
+  return (
+    <svg viewBox="0 0 200 200" role="img" aria-label="Hồ sơ gấp" style={{ display: "block", width: "29mm", height: "29mm", margin: "0 auto" }}>
+      <g fill="none" stroke="#12384a" strokeWidth="4">
+        <circle cx="100" cy="100" r="97" />
+        <circle cx="100" cy="100" r="89" />
+      </g>
+      <g transform="rotate(12 100 100)" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="700" fill="#000">
+        <text x="106" y="70" fontSize="20">HỒ SƠ</text>
+        <text x="100" y="131" fontSize="52">GẤP</text>
+      </g>
+    </svg>
   );
 }
 
@@ -94,7 +112,7 @@ export function SigningSheet({ c, resubmitNo, reason, code, locked, footer }: { 
               <Cell h={32} center bold valign="bottom">{c.preparerName || DOTS}</Cell>
               <Cell center bold valign="bottom">{c.noRelatedSign ? "" : c.relatedPersonName || DOTS}</Cell>
               <Cell center bold valign="bottom">{c.managerName || DOTS}</Cell>
-              <Cell center />
+              <Cell center>{c.urgent && <UrgentStamp />}</Cell>
             </tr>
             <tr>
               <Cell h={4.9} center>Ngày trả hồ sơ</Cell>

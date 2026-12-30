@@ -34,6 +34,8 @@ export const contentSchema = z.object({
   managerName: txt(100),
   /** Người lập là Phụ trách liên quan: ô Phụ trách liên quan để trống, không cần ký */
   noRelatedSign: z.boolean().optional(),
+  /** Hồ sơ gấp: in dấu "HỒ SƠ GẤP" trên phiếu, hồ sơ có mức ưu tiên Gấp */
+  urgent: z.boolean().optional(),
 });
 export type FormContent = z.infer<typeof contentSchema>;
 
@@ -91,7 +93,7 @@ async function loadDocForForm(user: CurrentUser, documentId: string) {
 const sameName = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
- * Lưu phiếu đang soạn: hồ sơ theo phiếu (Tên hồ sơ, Dự án / Công trình, CĐT / NCC) để mục Phiếu trình ký và Theo dõi / Quản lý hồ sơ không lệch.
+ * Lưu phiếu đang soạn: hồ sơ theo phiếu (Tên hồ sơ, Dự án / Công trình, CĐT / NCC, Hồ sơ gấp) để mục Phiếu trình ký và Theo dõi / Quản lý hồ sơ không lệch.
  * Tên khớp danh mục thì gắn mục danh mục (giữ mục đang gắn nếu cùng tên; nhiều mục trùng tên thì giữ tên nhập tay), không khớp thì lưu tên nhập tay.
  */
 async function syncDocumentFromForm(documentId: string, content: FormContent, user: CurrentUser, ip?: string | null) {
@@ -115,6 +117,11 @@ async function syncDocumentFromForm(documentId: string, content: FormContent, us
     const c = partnerName ? pick(await prisma.contractor.findMany({ select: { id: true, name: true } }), partnerName, doc.contractorId) : null;
     Object.assign(data, { contractorId: c?.id ?? null, contractorText: c || !partnerName ? null : partnerName });
     changes.contractorId = { from: doc.contractor?.name ?? doc.contractorText, to: c?.name ?? (partnerName || null) };
+  }
+  // Phiếu cũ chưa có ô Hồ sơ gấp (undefined): giữ nguyên mức ưu tiên của hồ sơ
+  if (content.urgent !== undefined && content.urgent !== (doc.priority === 1)) {
+    data.priority = content.urgent ? 1 : 2;
+    changes.priority = { from: doc.priority, to: data.priority };
   }
   if (!Object.keys(changes).length) return;
   await prisma.$transaction(async (tx) => {
@@ -166,7 +173,7 @@ export async function createForm(input: z.infer<typeof createSchema>, user: Curr
         docNumber: nd.docNumber, title: input.content.docTitle, typeId: nd.typeId, projectId: nd.projectId, projectText: nd.projectId ? null : input.content.projectName, contractorId: nd.contractorId,
         contractorText: nd.contractorId ? null : input.content.partnerName || null,
         departmentId, preparerId, submitterId: preparerId, recipientId: nd.recipientId,
-        preparedDate: new Date(), priority: 2, notes: null, customFields: null, readyToSubmit: true,
+        preparedDate: new Date(), priority: input.content.urgent ? 1 : 2, notes: null, customFields: null, readyToSubmit: true,
       },
       user,
       { ip },

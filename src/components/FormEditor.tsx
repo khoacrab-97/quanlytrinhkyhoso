@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { mutate } from "swr";
 import { Save } from "lucide-react";
 import { api, typeFitsDept, useApi, useLookups } from "@/lib/client";
 import { toInputDate } from "@/lib/dates";
@@ -50,7 +51,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   const editing = !!id;
   const [mode, setMode] = useState<"existing" | "new">(presetDocumentId ? "existing" : "new");
   const [documentId, setDocumentId] = useState(presetDocumentId ?? "");
-  const [nd, setNd] = useState({ typeId: "", projectId: "", departmentId: "", contractorId: "", docNumber: "" });
+  const [nd, setNd] = useState({ typeId: "", projectId: "", departmentId: "", contractorId: "" });
   // Cách nhập ở bước 1: chọn danh sách / nhập tay có gợi ý (text = nội dung đang gõ)
   const [typed, setTyped] = useState(true);
   const [txt, setTxt] = useState({ project: "", partner: "" });
@@ -83,12 +84,12 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   // Chọn hồ sơ có sẵn -> tự điền nội dung phiếu
   useEffect(() => {
     if (editing || mode !== "existing" || !documentId) return;
-    api<{ doc: { title: string; departmentId: string; preparerId: string; project: { name: string; investor: string | null } | null; projectText: string | null; contractorText: string | null; contractor: { name: string } | null; department: { name: string }; preparer: { fullName: string } } }>(`/api/documents/${documentId}`)
+    api<{ doc: { title: string; priority: number; departmentId: string; preparerId: string; project: { name: string; investor: string | null } | null; projectText: string | null; contractorText: string | null; contractor: { name: string } | null; department: { name: string }; preparer: { fullName: string } } }>(`/api/documents/${documentId}`)
       .then(({ doc }) => {
         setDocRef({ departmentId: doc.departmentId, preparerId: doc.preparerId });
         setC((x) => ({
           ...x, docTitle: doc.title, projectName: doc.project?.name ?? doc.projectText ?? "", partnerName: doc.contractor?.name ?? doc.contractorText ?? doc.project?.investor ?? "",
-          departmentName: doc.department.name, preparerName: doc.preparer.fullName,
+          departmentName: doc.department.name, preparerName: doc.preparer.fullName, urgent: doc.priority === 1,
         }));
       })
       .catch((e) => toast("error", e.message));
@@ -99,7 +100,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
     if (editing || !copyFromId) return;
     (async () => {
       const { doc } = await api<{ doc: {
-        title: string; typeId: string; departmentId: string; docNumber: string | null; projectId: string | null; projectText: string | null; contractorId: string | null; contractorText: string | null;
+        title: string; typeId: string; departmentId: string; projectId: string | null; projectText: string | null; contractorId: string | null; contractorText: string | null;
         project: { name: string } | null; contractor: { name: string } | null; department: { name: string }; preparer: { fullName: string }; signingForms: { id: string }[]; status: { code: string };
       } }>(`/api/documents/${copyFromId}`);
       if (doc.status.code !== STATUS.CEO_SIGNED) throw new Error("Chỉ sao chép hồ sơ Lãnh đạo đã ký");
@@ -107,7 +108,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
       const content = formId ? (await api<{ form: { content: SheetContent } }>(`/api/signing-forms/${formId}`)).form.content : null;
       setMode("new");
       // Phòng ban: chỉ Quản trị viên lấy theo hồ sơ gốc (người khác theo phòng ban của mình)
-      setNd((x) => ({ typeId: doc.typeId, projectId: doc.projectId ?? "", contractorId: doc.contractorId ?? "", docNumber: doc.docNumber ?? "", departmentId: me.role === "ADMIN" || !x.departmentId ? doc.departmentId : x.departmentId }));
+      setNd((x) => ({ typeId: doc.typeId, projectId: doc.projectId ?? "", contractorId: doc.contractorId ?? "", departmentId: me.role === "ADMIN" || !x.departmentId ? doc.departmentId : x.departmentId }));
       setTxt({ project: doc.project?.name ?? doc.projectText ?? "", partner: doc.contractor?.name ?? doc.contractorText ?? "" });
       if (content) {
         keepNames.current = true;
@@ -230,6 +231,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
     try {
       if (editing) {
         await api(`/api/signing-forms/${id}`, { method: "PATCH", json: { content: c, reason: resubmitNo > 0 ? reason : null } });
+        await mutate(`/api/signing-forms/${id}`); // trang phiếu hiện đúng nội dung vừa lưu, không dùng lại bản đã tải lúc mở trang sửa
         toast("success", "Đã lưu phiếu");
         setDirty(false);
         router.push(dest ?? `/forms/${id}`);
@@ -237,7 +239,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
         if (mode === "new" && forOther && !preparerId) throw new Error("Chọn người được tạo hộ");
         const body = mode === "existing"
           ? { documentId, content: c, reason: resubmitNo > 0 ? reason : null }
-          : { newDocument: { ...nd, projectId: nd.projectId || null, contractorId: nd.contractorId || null, docNumber: nd.docNumber || null, preparerId: forOther ? preparerId : null }, content: c };
+          : { newDocument: { ...nd, projectId: nd.projectId || null, contractorId: nd.contractorId || null, preparerId: forOther ? preparerId : null }, content: c };
         if (mode === "existing" && !documentId) throw new Error("Chọn hồ sơ cần trình ký");
         const r = await api<{ id: string; code: string }>("/api/signing-forms", { method: "POST", json: body });
         toast("success", `Đã tạo phiếu ${r.code}. Kiểm tra lại bản xem trước rồi bấm In.`);
@@ -257,6 +259,12 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
       ? <Select value={c[k]} onChange={(e) => set(k, e.target.value)} placeholder="— Bỏ trống để ký tay —" options={opts.map((u) => ({ value: u.fullName, label: u.fullName }))} />
       : <input className="input" value={c[k]} onChange={(e) => set(k, e.target.value)} placeholder="Bỏ trống để ký tay" />;
 
+  const urgentField = (
+    <Field label="Mức độ" hint="Tích để đóng dấu HỒ SƠ GẤP trên phiếu">
+      <span className="input flex items-center gap-2"><input type="checkbox" checked={!!c.urgent} onChange={(e) => setC((x) => ({ ...x, urgent: e.target.checked }))} /> Hồ sơ gấp</span>
+    </Field>
+  );
+
   return (
     <div className="grid gap-4 2xl:grid-cols-2">
       <div className="space-y-4" onChange={() => setDirty(true)}>
@@ -267,9 +275,12 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
               <label className="flex items-center gap-2"><input type="radio" checked={mode === "existing"} onChange={() => setMode("existing")} /> Hồ sơ đã có trên hệ thống</label>
             </div>
             {mode === "existing" ? (
-              <Field label="Chọn hồ sơ" required hint={selected ? (selected.submissionCount ? `Hồ sơ đã trình ${selected.submissionCount} lần → phiếu này là TRÌNH LẦN ${selected.submissionCount + 1}` : "Hồ sơ chưa trình → phiếu trình lần đầu") : undefined}>
-                <Select value={documentId} onChange={(e) => setDocumentId(e.target.value)} placeholder="— Chọn hồ sơ —" options={openDocs.map((d) => ({ value: d.id, label: `${d.code} · ${d.title} (${d.status.name})` }))} />
-              </Field>
+              <>
+                <Field label="Chọn hồ sơ" required hint={selected ? (selected.submissionCount ? `Hồ sơ đã trình ${selected.submissionCount} lần → phiếu này là TRÌNH LẦN ${selected.submissionCount + 1}` : "Hồ sơ chưa trình → phiếu trình lần đầu") : undefined}>
+                  <Select value={documentId} onChange={(e) => setDocumentId(e.target.value)} placeholder="— Chọn hồ sơ —" options={openDocs.map((d) => ({ value: d.id, label: `${d.code} · ${d.title} (${d.status.name})` }))} />
+                </Field>
+                <div className="mt-3">{urgentField}</div>
+              </>
             ) : (
               <>
                 <div className="mb-3 rounded-lg border border-slate-200 p-3">
@@ -303,7 +314,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
                   <Field label="Chủ đầu tư / NCC / Thầu phụ" hint={project ? "Mặc định là Chủ đầu tư của dự án. Hồ sơ liên quan NCC / thầu phụ: xóa và gõ để chọn, hoặc nhập tên ngoài danh mục" : "Chọn dự án trước"}>
                     <CatalogPick typed={typed} id={nd.contractorId} text={txt.partner} options={partnerOpts} placeholder="— Không chọn —" onPick={(v, t) => { setNew("contractorId", v); setTxt((x) => ({ ...x, partner: t })); if (!v) set("partnerName", t); }} />
                   </Field>
-                  <Field label="Số hồ sơ / số hiệu văn bản"><input className="input" value={nd.docNumber} onChange={(e) => setNew("docNumber", e.target.value)} /></Field>
+                  {urgentField}
                 </div>
               </>
             )}
@@ -326,6 +337,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
             <Field label="Trình ký lần" hint="Hệ thống tự xác định theo số lần hồ sơ đã trình">
               <div className="input bg-slate-50 font-semibold">{resubmitNo === 0 ? "☑ Lần đầu" : `☑ Trình lần: ${resubmitNo + 1}`}</div>
             </Field>
+            {editing && urgentField}
             {resubmitNo > 0 && (
               <Field label="Lý do trình ký lại" required className="md:col-span-2"><textarea className="input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
             )}
