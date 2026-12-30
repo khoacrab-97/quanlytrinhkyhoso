@@ -72,6 +72,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
   const [err, setErr] = useState<string | null>(null);
   // Sao chép: giữ Phụ trách liên quan / Quản lý phòng ban như phiếu gốc cho tới khi đổi phòng ban hoặc người lập
   const keepNames = useRef(false);
+  const preview = useRef<HTMLDivElement>(null);
   // Đã nhập/sửa nội dung mà chưa lưu -> rời trang thì hỏi Lưu / Không lưu / Ở lại
   const [dirty, setDirty] = useState(false);
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
@@ -140,6 +141,12 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
     if (editing || !deptId || keepNames.current) return; // phiếu đang sửa / sao chép giữ nguyên nội dung
     setC((x) => ({ ...x, relatedPersonName: prepIsRelated ? "" : relatedOpts[0]?.fullName ?? "", noRelatedSign: prepIsRelated, managerName: managerOpts[0]?.fullName ?? "" }));
   }, [autoKey, editing]);
+
+  // Màn hình hẹp: khung xem trước cuộn ngang tới dấu gấp ở góc phải phiếu
+  useEffect(() => {
+    const box = preview.current?.parentElement;
+    if (box) box.scrollLeft = c.urgent ? box.scrollWidth : 0;
+  }, [c.urgent, !lk]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -374,7 +381,7 @@ export function FormEditor({ id, initial, initialReason, resubmitNo: fixedNo, pr
       </div>
 
       <Card title="Xem trước bản in" subtitle="Khổ A5 ngang · Times New Roman 10pt · đúng bố cục mẫu công ty" bodyClass="scroll-thin overflow-x-auto bg-slate-100">
-        <div className="inline-block bg-white p-[6mm] shadow">
+        <div ref={preview} className="inline-block bg-white p-[6mm] shadow">
           <SigningSheet c={c} resubmitNo={resubmitNo} reason={reason} />
         </div>
       </Card>
